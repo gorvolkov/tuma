@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tuma — чат</title>
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --panel: #17171a;
+    --panel-2: #1e1e22;
+    --border: #2a2a2e;
+    --text: #e8e8ea;
+    --muted: #8b8b93;
+    --accent: #4f8cff;
+    --own: #2a5bd7;
+    --danger: #ff5c5c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  button { font: inherit; cursor: pointer; }
+  input { font: inherit; color: var(--text); background: var(--panel-2);
+          border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; outline: none; }
+  input:focus { border-color: var(--accent); }
+
+  /* ---------- экран входа ---------- */
+  #login {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: var(--bg); z-index: 20;
+  }
+  #login.hidden { display: none; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 32px; width: 320px; text-align: center;
+  }
+  .card h1 { font-size: 26px; letter-spacing: 2px; margin-bottom: 6px; }
+  .card p { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  #nick { width: 100%; margin-bottom: 12px; text-align: center; }
+  #enter-btn {
+    width: 100%; background: var(--accent); color: #fff; border: 0; border-radius: 8px;
+    padding: 10px; font-weight: 600;
+  }
+  #enter-btn:hover { filter: brightness(1.1); }
+  #login-error { color: var(--danger); font-size: 13px; min-height: 18px; margin-top: 10px; }
+
+  /* ---------- чат ---------- */
+  #chat { display: flex; height: 100vh; }
+  #chat.hidden { display: none; }
+  aside {
+    width: 240px; border-right: 1px solid var(--border); background: var(--panel);
+    display: flex; flex-direction: column;
+  }
+  aside header { padding: 16px; border-bottom: 1px solid var(--border); }
+  aside header h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px;
+                    color: var(--muted); font-weight: 600; }
+  #online-count { color: var(--accent); margin-left: 6px; }
+  #users { list-style: none; overflow-y: auto; padding: 8px 0; flex: 1; }
+  #users li { padding: 7px 16px; color: #d4d4d8; display: flex; align-items: center; gap: 8px; }
+  #users li::before { content: ""; width: 8px; height: 8px; border-radius: 50%;
+                      background: #3ddc97; flex: none; }
+  #users li.me { color: var(--accent); }
+  #users li.me::before { background: var(--accent); }
+
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #topbar {
+    border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex;
+    align-items: center; gap: 10px; color: var(--muted); font-size: 13px;
+  }
+  #logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  #messages { flex: 1; overflow-y: auto; padding: 20px 24px; display: flex;
+              flex-direction: column; gap: 10px; }
+  .msg { max-width: 70%; width: fit-content; padding: 9px 13px; border-radius: 12px;
+         word-break: break-word; position: relative; }
+  .msg.own { align-self: flex-end; background: var(--own); border-bottom-right-radius: 4px; }
+  .msg.other { background: var(--panel-2); border: 1px solid var(--border);
+               border-bottom-left-radius: 4px; }
+  .msg .head { font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+  .msg.own .head { color: #cfe0ff; text-align: right; }
+  .msg.other .head { color: var(--accent); }
+  .msg .time { font-size: 11px; color: var(--muted); margin-left: 8px; font-weight: 400; }
+  .sys { align-self: center; color: var(--muted); font-size: 12px; padding: 2px 10px;
+         background: var(--panel); border-radius: 10px; max-width: 80%; text-align: center; }
+
+  #inputbar { display: flex; gap: 10px; padding: 16px 20px; border-top: 1px solid var(--border); }
+  #message-input { flex: 1; }
+  #send-btn {
+    background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 0 18px;
+    font-weight: 600;
+  }
+  #send-btn:hover { filter: brightness(1.1); }
+</style>
+</head>
+<body>
+<div id="login">
+  <div class="card">
+    <h1>tuma</h1>
+    <p>введите никнейм, чтобы войти в чат</p>
+    <input id="nick" type="text" maxlength="32" placeholder="никнейм" autocomplete="off">
+    <button id="enter-btn">Войти</button>
+    <div id="login-error"></div>
+  </div>
+</div>
+
+<div id="chat" class="hidden">
+  <aside>
+    <header><h2>Онлайн <span id="online-count">0</span></h2></header>
+    <ul id="users"></ul>
+  </aside>
+  <main>
+    <div id="topbar">
+      <span id="logo-dot"></span>
+      <span>общий чат</span>
+    </div>
+    <div id="messages"></div>
+    <div id="inputbar">
+      <input id="message-input" type="text" maxlength="500" placeholder="Сообщение…" autocomplete="off">
+      <button id="send-btn">Отправить</button>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  const loginEl = document.getElementById('login');
+  const chatEl  = document.getElementById('chat');
+  const nickIn  = document.getElementById('nick');
+  const errEl   = document.getElementById('login-error');
+  const usersEl = document.getElementById('users');
+  const countEl = document.getElementById('online-count');
+  const msgsEl  = document.getElementById('messages');
+  const msgIn   = document.getElementById('message-input');
+
+  let ws = null;
+  let myNick = '';
+
+  const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+  const wsUrl  = scheme + '://' + location.host + '/ws';
+
+  function addSystem(text) {
+    const div = document.createElement('div');
+    div.className = 'sys';
+    div.textContent = text;
+    msgsEl.appendChild(div);
+    scrollDown();
+  }
+
+  function scrollDown() {
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+  }
+
+  function appendChat(msg) {
+    const div = document.createElement('div');
+    const own = msg.from === myNick;
+    div.className = 'msg ' + (own ? 'own' : 'other');
+    const head = document.createElement('div');
+    head.className = 'head';
+    const name = document.createElement('span');
+    name.textContent = msg.from;
+    const time = document.createElement('span');
+    time.className = 'time';
+    time.textContent = msg.time || '';
+    head.appendChild(name);
+    head.appendChild(time);
+    const body = document.createElement('div');
+    body.textContent = msg.text;
+    div.appendChild(head);
+    div.appendChild(body);
+    msgsEl.appendChild(div);
+    scrollDown();
+  }
+
+  function renderUsers(users) {
+    usersEl.innerHTML = '';
+    countEl.textContent = users.length;
+    users.forEach(function (u) {
+      const li = document.createElement('li');
+      li.textContent = u;
+      if (u === myNick) li.classList.add('me');
+      usersEl.appendChild(li);
+    });
+  }
+
+  function showLoginError(text) {
+    errEl.textContent = text;
+  }
+
+  function connect(nickname) {
+    ws = new WebSocket(wsUrl + '?nickname=' + encodeURIComponent(nickname));
+    ws.onopen = function () {
+      myNick = nickname;
+      loginEl.classList.add('hidden');
+      chatEl.classList.remove('hidden');
+      msgIn.focus();
+      showLoginError('');
+    };
+    ws.onmessage = function (e) {
+      let data;
+      try { data = JSON.parse(e.data); } catch (_) { return; }
+      switch (data.type) {
+        case 'welcome':
+          renderUsers(data.users || []);
+          (data.history || []).forEach(appendChat);
+          scrollDown();
+          break;
+        case 'online':
+          renderUsers(data.users || []);
+          break;
+        case 'join':
+          addSystem(data.nick + ' вошёл в чат');
+          break;
+        case 'leave':
+          addSystem(data.nick + ' покинул чат');
+          break;
+        case 'chat':
+          appendChat(data);
+          break;
+        case 'error':
+          showLoginError(data.message);
+          break;
+      }
+    };
+    ws.onclose = function (e) {
+      chatEl.classList.add('hidden');
+      loginEl.classList.remove('hidden');
+      nickIn.focus();
+      if (e.code === 4000) return; // ошибка уже показана через 'error'
+      showLoginError('Соединение разорвано. Попробуйте снова.');
+    };
+    ws.onerror = function () {
+      showLoginError('Не удалось подключиться к серверу.');
+    };
+  }
+
+  function sendMessage() {
+    const text = msgIn.value.trim();
+    if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ type: 'chat', text: text }));
+    msgIn.value = '';
+  }
+
+  document.getElementById('enter-btn').addEventListener('click', function () {
+    const nick = nickIn.value.trim();
+    if (!nick) { showLoginError('Введите никнейм'); return; }
+    if (!/^[A-Za-zА-Яа-яЁё0-9_-]{1,32}$/.test(nick)) {
+      showLoginError('Никнейм: буквы, цифры, _ или -, до 32 символов');
+      return;
+    }
+    connect(nick);
+  });
+  nickIn.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') document.getElementById('enter-btn').click();
+  });
+  msgIn.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+  document.getElementById('send-btn').addEventListener('click', sendMessage);
+})();
+</script>
+</body>
+</html>
