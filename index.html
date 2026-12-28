@@ -3,263 +3,1129 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tuma — чат</title>
+<title>tuma — мессенджер</title>
 <style>
   :root {
-    --bg: #0d0d0f;
-    --panel: #17171a;
-    --panel-2: #1e1e22;
-    --border: #2a2a2e;
-    --text: #e8e8ea;
-    --muted: #8b8b93;
-    --accent: #4f8cff;
-    --own: #2a5bd7;
-    --danger: #ff5c5c;
+    color-scheme: dark;
+    --bg: #0d0f14;
+    --panel: #151922;
+    --panel-2: #1d2330;
+    --panel-3: #252d3c;
+    --border: #303a4b;
+    --text: #edf1f7;
+    --muted: #96a2b5;
+    --accent: #6c9cff;
+    --accent-2: #8ab4ff;
+    --own: #315fae;
+    --danger: #ff7b7b;
+    --success: #62d6a4;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { height: 100%; }
   body {
+    margin: 0;
+    overflow: hidden;
     background: var(--bg);
     color: var(--text);
     font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  button, input, textarea { font: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .5; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .muted { color: var(--muted); }
+  .brand {
+    color: var(--accent-2);
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: 2px;
+  }
+
+  /* Авторизация */
+  .auth-screen {
+    min-height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+    padding: 24px;
+    background: radial-gradient(circle at 50% 0%, #1b2942 0, var(--bg) 55%);
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 420px;
+    min-width: 0;
+    justify-self: center;
+    padding: 32px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--panel);
+    box-shadow: 0 24px 70px #0006;
+  }
+  .auth-brand { margin-bottom: 22px; text-align: center; }
+  .auth-card h1 { margin: 0 0 6px; font-size: 23px; text-align: center; }
+  .auth-card > p { margin: 0 0 22px; text-align: center; }
+  .auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    margin-bottom: 22px;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--bg);
+  }
+  .auth-tab {
+    padding: 9px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+  }
+  .auth-tab.active { background: var(--panel-3); color: var(--text); }
+  .field { display: grid; gap: 7px; margin-bottom: 15px; color: var(--muted); }
+  .field input, .inline-form input, .composer textarea {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--panel-2);
+    color: var(--text);
+    padding: 11px 12px;
+  }
+  .field input::placeholder, .inline-form input::placeholder, .composer textarea::placeholder {
+    color: #718096;
+  }
+  .primary-button, .send-button {
+    border: 0;
+    border-radius: 9px;
+    background: var(--accent);
+    color: #0c1728;
+    font-weight: 700;
+    padding: 11px 16px;
+  }
+  .primary-button:hover:not(:disabled), .send-button:hover:not(:disabled) {
+    background: var(--accent-2);
+  }
+  .auth-submit { width: 100%; margin-top: 5px; }
+  .form-error { min-height: 20px; margin-top: 12px; color: var(--danger); font-size: 13px; }
+
+  /* Основной layout */
+  .app {
+    height: 100vh;
+    height: 100dvh;
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr) 220px;
     overflow: hidden;
   }
-  button { font: inherit; cursor: pointer; }
-  input { font: inherit; color: var(--text); background: var(--panel-2);
-          border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; outline: none; }
-  input:focus { border-color: var(--accent); }
+  .sidebar, .online-panel {
+    min-height: 0;
+    background: var(--panel);
+  }
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 18px 14px;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+  }
+  .brand-row, .section-heading, .online-heading, .chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .brand-row .brand { font-size: 23px; }
+  .logout-button, .icon-button, .close-button {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel-2);
+    color: var(--muted);
+    padding: 7px 10px;
+  }
+  .logout-button:hover, .icon-button:hover, .close-button:hover {
+    color: var(--text);
+    border-color: var(--accent);
+  }
+  .user-card {
+    display: grid;
+    gap: 2px;
+    padding: 11px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel-2);
+  }
+  .user-card strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .user-card span { color: var(--muted); font-size: 12px; }
+  .sidebar-section { display: grid; gap: 10px; }
+  .section-heading h2, .online-heading h2 {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+  }
+  .section-heading .icon-button { padding: 3px 9px; font-size: 19px; line-height: 1; }
+  .inline-form { display: grid; gap: 8px; }
+  .inline-form input { padding: 9px 10px; }
+  .form-actions { display: flex; gap: 7px; }
+  .form-actions button { padding: 7px 10px; font-size: 13px; }
+  .secondary-button {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel-2);
+    color: var(--text);
+  }
+  .hint { margin: 0; color: var(--muted); font-size: 12px; }
+  .list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+  .list-item {
+    width: 100%;
+    display: grid;
+    gap: 2px;
+    padding: 10px 11px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+  }
+  .list-item:hover { background: var(--panel-2); }
+  .list-item.active { border-color: #416cb0; background: #203253; }
+  .list-item strong, .list-item small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .list-item small { color: var(--muted); }
+  .list-empty { padding: 8px 4px; color: var(--muted); font-size: 13px; }
 
-  /* ---------- экран входа ---------- */
-  #login {
-    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    background: var(--bg); z-index: 20;
+  .chat-panel {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
   }
-  #login.hidden { display: none; }
-  .card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-    padding: 32px; width: 320px; text-align: center;
+  .chat-header {
+    justify-content: flex-start;
+    min-height: 72px;
+    padding: 13px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
   }
-  .card h1 { font-size: 26px; letter-spacing: 2px; margin-bottom: 6px; }
-  .card p { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
-  #nick { width: 100%; margin-bottom: 12px; text-align: center; }
-  #enter-btn {
-    width: 100%; background: var(--accent); color: #fff; border: 0; border-radius: 8px;
-    padding: 10px; font-weight: 600;
+  .chat-header > div { min-width: 0; flex: 1; }
+  .chat-header h1 {
+    margin: 0;
+    overflow: hidden;
+    font-size: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  #enter-btn:hover { filter: brightness(1.1); }
-  #login-error { color: var(--danger); font-size: 13px; min-height: 18px; margin-top: 10px; }
+  .chat-subtitle { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  .connection-status { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .connection-status.online { color: var(--success); }
+  .connection-status.error { color: var(--danger); }
+  .mobile-only { display: none; }
+  .messages {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    padding: 22px 24px;
+    overscroll-behavior: contain;
+  }
+  .message {
+    width: fit-content;
+    max-width: min(75%, 680px);
+    padding: 9px 13px;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: var(--panel-2);
+    overflow-wrap: anywhere;
+  }
+  .message.own {
+    align-self: flex-end;
+    border-color: #4775c5;
+    border-bottom-right-radius: 4px;
+    background: var(--own);
+  }
+  .message:not(.own) { align-self: flex-start; border-bottom-left-radius: 4px; }
+  .message-head { display: flex; align-items: baseline; gap: 9px; margin-bottom: 3px; }
+  .message-author { color: var(--accent-2); font-size: 12px; font-weight: 700; }
+  .message.own .message-author { color: #d7e5ff; }
+  .message-time { color: #aab8ce; font-size: 11px; white-space: nowrap; }
+  .message-text { white-space: pre-wrap; }
+  .empty-state {
+    margin: auto;
+    max-width: 360px;
+    padding: 24px;
+    color: var(--muted);
+    text-align: center;
+  }
+  .composer {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    padding: 15px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .composer textarea {
+    flex: 1;
+    min-height: 45px;
+    max-height: 140px;
+    resize: vertical;
+  }
+  .send-button { min-height: 45px; }
 
-  /* ---------- чат ---------- */
-  #chat { display: flex; height: 100vh; }
-  #chat.hidden { display: none; }
-  aside {
-    width: 240px; border-right: 1px solid var(--border); background: var(--panel);
-    display: flex; flex-direction: column;
+  .online-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 14px;
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
   }
-  aside header { padding: 16px; border-bottom: 1px solid var(--border); }
-  aside header h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px;
-                    color: var(--muted); font-weight: 600; }
-  #online-count { color: var(--accent); margin-left: 6px; }
-  #users { list-style: none; overflow-y: auto; padding: 8px 0; flex: 1; }
-  #users li { padding: 7px 16px; color: #d4d4d8; display: flex; align-items: center; gap: 8px; }
-  #users li::before { content: ""; width: 8px; height: 8px; border-radius: 50%;
-                      background: #3ddc97; flex: none; }
-  #users li.me { color: var(--accent); }
-  #users li.me::before { background: var(--accent); }
+  .online-heading { justify-content: flex-start; }
+  .online-heading h2 { flex: 1; }
+  .online-heading h2 span { color: var(--accent); }
+  .online-list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+  .online-user {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+  }
+  button.online-user:hover { background: var(--panel-2); }
+  .online-user.me { color: var(--accent-2); }
+  .online-dot {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--success);
+  }
+  .online-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drawer-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: #0009;
+  }
+  .toast {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 50;
+    max-width: min(420px, calc(100vw - 44px));
+    padding: 12px 16px;
+    border: 1px solid #397b62;
+    border-radius: 10px;
+    background: #193b32;
+    color: #d8ffef;
+    box-shadow: 0 10px 35px #0007;
+  }
+  .toast.error { border-color: #8b4848; background: #432323; color: #ffdada; }
 
-  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-  #topbar {
-    border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex;
-    align-items: center; gap: 10px; color: var(--muted); font-size: 13px;
+  @media (max-width: 1000px) {
+    .app { grid-template-columns: 250px minmax(0, 1fr) 190px; }
+    .messages { padding: 18px; }
   }
-  #logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-  #messages { flex: 1; overflow-y: auto; padding: 20px 24px; display: flex;
-              flex-direction: column; gap: 10px; }
-  .msg { max-width: 70%; width: fit-content; padding: 9px 13px; border-radius: 12px;
-         word-break: break-word; position: relative; }
-  .msg.own { align-self: flex-end; background: var(--own); border-bottom-right-radius: 4px; }
-  .msg.other { background: var(--panel-2); border: 1px solid var(--border);
-               border-bottom-left-radius: 4px; }
-  .msg .head { font-size: 12px; font-weight: 600; margin-bottom: 2px; }
-  .msg.own .head { color: #cfe0ff; text-align: right; }
-  .msg.other .head { color: var(--accent); }
-  .msg .time { font-size: 11px; color: var(--muted); margin-left: 8px; font-weight: 400; }
-  .sys { align-self: center; color: var(--muted); font-size: 12px; padding: 2px 10px;
-         background: var(--panel); border-radius: 10px; max-width: 80%; text-align: center; }
-
-  #inputbar { display: flex; gap: 10px; padding: 16px 20px; border-top: 1px solid var(--border); }
-  #message-input { flex: 1; }
-  #send-btn {
-    background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 0 18px;
-    font-weight: 600;
+  @media (max-width: 760px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .sidebar, .online-panel {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      z-index: 40;
+      width: min(86vw, 320px);
+      transition: transform .2s ease;
+    }
+    .sidebar { left: 0; transform: translateX(-105%); }
+    .sidebar.open { transform: translateX(0); }
+    .online-panel {
+      right: 0;
+      left: auto;
+      transform: translateX(105%);
+    }
+    .online-panel.open { transform: translateX(0); }
+    .mobile-only { display: inline-flex; }
+    .drawer-overlay:not([hidden]) { display: block; }
+    .chat-header { min-height: 64px; padding: 10px 12px; gap: 8px; }
+    .chat-header h1 { font-size: 16px; }
+    .connection-status { display: none; }
+    .messages { padding: 15px 12px; }
+    .message { max-width: 88%; }
+    .composer {
+      gap: 8px;
+      padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+    }
+    .composer textarea { padding: 10px; }
+    .send-button { padding: 10px 13px; }
+    .toast { right: 16px; bottom: 16px; left: 16px; max-width: none; }
   }
-  #send-btn:hover { filter: brightness(1.1); }
+  @media (max-width: 390px) {
+    .auth-card { padding: 24px 20px; }
+    .chat-header .icon-button { padding: 6px 8px; }
+    .send-button { font-size: 13px; }
+  }
 </style>
 </head>
 <body>
-<div id="login">
-  <div class="card">
-    <h1>tuma</h1>
-    <p>введите никнейм, чтобы войти в чат</p>
-    <input id="nick" type="text" maxlength="32" placeholder="никнейм" autocomplete="off">
-    <button id="enter-btn">Войти</button>
-    <div id="login-error"></div>
+<section id="auth-screen" class="auth-screen">
+  <div class="auth-card">
+    <div class="brand auth-brand">tuma</div>
+    <h1>Вход в мессенджер</h1>
+    <p class="muted">Комнаты, личные диалоги и история сообщений</p>
+    <div class="auth-tabs" role="tablist" aria-label="Авторизация">
+      <button id="login-tab" class="auth-tab active" type="button" role="tab">Вход</button>
+      <button id="register-tab" class="auth-tab" type="button" role="tab">Регистрация</button>
+    </div>
+    <form id="auth-form">
+      <label class="field">Логин
+        <input id="auth-login" name="login" type="text" required minlength="3" maxlength="32" autocomplete="username" placeholder="login">
+      </label>
+      <label id="display-field" class="field" hidden>Отображаемое имя
+        <input id="auth-display" name="display_name" type="text" maxlength="64" autocomplete="name" placeholder="Как вас видят другие">
+      </label>
+      <label class="field">Пароль
+        <input id="auth-password" name="password" type="password" required minlength="6" maxlength="128" autocomplete="current-password" placeholder="Не менее 6 символов">
+      </label>
+      <button id="auth-submit" class="primary-button auth-submit" type="submit">Войти</button>
+      <div id="auth-error" class="form-error" role="alert"></div>
+    </form>
   </div>
+</section>
+
+<div id="app" class="app" hidden>
+  <aside id="sidebar" class="sidebar" aria-label="Списки чатов">
+    <div class="brand-row">
+      <div class="brand">tuma</div>
+      <button id="close-sidebar" class="close-button mobile-only" type="button" aria-label="Закрыть списки">×</button>
+      <button id="logout-btn" class="logout-button" type="button">Выйти</button>
+    </div>
+    <div class="user-card">
+      <strong id="user-display">Пользователь</strong>
+      <span id="user-login"></span>
+    </div>
+
+    <section class="sidebar-section">
+      <div class="section-heading">
+        <h2>Комнаты</h2>
+        <button id="new-room-btn" class="icon-button" type="button" aria-label="Создать комнату">+</button>
+      </div>
+      <form id="room-form" class="inline-form" hidden>
+        <input id="room-name" type="text" required maxlength="64" placeholder="Название комнаты">
+        <div class="form-actions">
+          <button class="primary-button" type="submit">Создать</button>
+          <button id="cancel-room-btn" class="secondary-button" type="button">Отмена</button>
+        </div>
+      </form>
+      <ul id="rooms-list" class="list"></ul>
+    </section>
+
+    <section class="sidebar-section">
+      <div class="section-heading"><h2>Диалоги</h2></div>
+      <form id="dm-form" class="inline-form">
+        <input id="dm-partner-id" type="number" min="1" step="1" required placeholder="ID пользователя">
+        <button class="secondary-button" type="submit">Открыть диалог</button>
+      </form>
+      <p class="hint">Можно выбрать пользователя в онлайн-списке или указать его ID.</p>
+      <ul id="dialogs-list" class="list"></ul>
+    </section>
+  </aside>
+
+  <main class="chat-panel">
+    <header class="chat-header">
+      <button id="menu-btn" class="icon-button mobile-only" type="button" aria-label="Открыть списки">☰</button>
+      <div>
+        <h1 id="chat-title">Выберите чат</h1>
+        <p id="chat-subtitle" class="chat-subtitle">Комната или диалог</p>
+      </div>
+      <span id="connection-status" class="connection-status">Не в сети</span>
+      <button id="online-btn" class="icon-button mobile-only" type="button" aria-label="Открыть онлайн-список">Онлайн</button>
+    </header>
+    <div id="messages" class="messages" aria-live="polite"></div>
+    <form id="composer" class="composer">
+      <textarea id="message-input" rows="1" maxlength="2000" placeholder="Сообщение…" aria-label="Текст сообщения"></textarea>
+      <button id="send-btn" class="send-button" type="submit" disabled>Отправить</button>
+    </form>
+  </main>
+
+  <aside id="online-panel" class="online-panel" aria-label="Пользователи онлайн">
+    <div class="online-heading">
+      <h2>Онлайн <span id="online-count">0</span></h2>
+      <button id="close-online-btn" class="close-button mobile-only" type="button" aria-label="Закрыть онлайн-список">×</button>
+    </div>
+    <ul id="online-list" class="online-list"></ul>
+  </aside>
 </div>
 
-<div id="chat" class="hidden">
-  <aside>
-    <header><h2>Онлайн <span id="online-count">0</span></h2></header>
-    <ul id="users"></ul>
-  </aside>
-  <main>
-    <div id="topbar">
-      <span id="logo-dot"></span>
-      <span>общий чат</span>
-    </div>
-    <div id="messages"></div>
-    <div id="inputbar">
-      <input id="message-input" type="text" maxlength="500" placeholder="Сообщение…" autocomplete="off">
-      <button id="send-btn">Отправить</button>
-    </div>
-  </main>
-</div>
+<div id="drawer-overlay" class="drawer-overlay" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
 
 <script>
-(function () {
-  const loginEl = document.getElementById('login');
-  const chatEl  = document.getElementById('chat');
-  const nickIn  = document.getElementById('nick');
-  const errEl   = document.getElementById('login-error');
-  const usersEl = document.getElementById('users');
-  const countEl = document.getElementById('online-count');
-  const msgsEl  = document.getElementById('messages');
-  const msgIn   = document.getElementById('message-input');
+(() => {
+  'use strict';
 
-  let ws = null;
-  let myNick = '';
+  const TOKEN_KEY = 'tuma_token';
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    authScreen: $('auth-screen'), authForm: $('auth-form'), authLogin: $('auth-login'),
+    authPassword: $('auth-password'), authDisplay: $('auth-display'), displayField: $('display-field'),
+    authSubmit: $('auth-submit'), authError: $('auth-error'), loginTab: $('login-tab'),
+    registerTab: $('register-tab'), app: $('app'), userDisplay: $('user-display'),
+    userLogin: $('user-login'), logoutBtn: $('logout-btn'), roomsList: $('rooms-list'),
+    dialogsList: $('dialogs-list'), roomForm: $('room-form'), roomName: $('room-name'),
+    newRoomBtn: $('new-room-btn'), cancelRoomBtn: $('cancel-room-btn'), dmForm: $('dm-form'),
+    dmPartnerId: $('dm-partner-id'), sidebar: $('sidebar'), onlinePanel: $('online-panel'),
+    menuBtn: $('menu-btn'), onlineBtn: $('online-btn'), closeSidebarBtn: $('close-sidebar'),
+    closeOnlineBtn: $('close-online-btn'), chatTitle: $('chat-title'), chatSubtitle: $('chat-subtitle'),
+    connectionStatus: $('connection-status'), messages: $('messages'), composer: $('composer'),
+    messageInput: $('message-input'), sendBtn: $('send-btn'), onlineCount: $('online-count'),
+    onlineList: $('online-list'), drawerOverlay: $('drawer-overlay'), toast: $('toast')
+  };
 
-  const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-  const wsUrl  = scheme + '://' + location.host + '/ws';
+  const state = {
+    token: readToken(),
+    user: null,
+    socket: null,
+    reconnectTimer: null,
+    manuallyClosed: false,
+    authMode: 'login',
+    rooms: [],
+    dialogs: [],
+    currentTarget: null,
+    joined: new Set(),
+    messages: new Map(),
+    hasMore: new Map(),
+    online: new Map(),
+    userNames: new Map(),
+    historyRequests: new Map(),
+    olderPending: new Set()
+  };
+  let toastTimer = null;
 
-  function addSystem(text) {
-    const div = document.createElement('div');
-    div.className = 'sys';
-    div.textContent = text;
-    msgsEl.appendChild(div);
-    scrollDown();
+  function readToken() {
+    try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (_) { return ''; }
   }
 
-  function scrollDown() {
-    msgsEl.scrollTop = msgsEl.scrollHeight;
+  function saveToken(token) {
+    try { localStorage.setItem(TOKEN_KEY, token); } catch (_) { /* localStorage может быть недоступен */ }
   }
 
-  function appendChat(msg) {
-    const div = document.createElement('div');
-    const own = msg.from === myNick;
-    div.className = 'msg ' + (own ? 'own' : 'other');
-    const head = document.createElement('div');
-    head.className = 'head';
-    const name = document.createElement('span');
-    name.textContent = msg.from;
-    const time = document.createElement('span');
-    time.className = 'time';
-    time.textContent = msg.time || '';
-    head.appendChild(name);
-    head.appendChild(time);
-    const body = document.createElement('div');
-    body.textContent = msg.text;
-    div.appendChild(head);
-    div.appendChild(body);
-    msgsEl.appendChild(div);
-    scrollDown();
+  function removeToken() {
+    try { localStorage.removeItem(TOKEN_KEY); } catch (_) { /* ignore */ }
   }
 
-  function renderUsers(users) {
-    usersEl.innerHTML = '';
-    countEl.textContent = users.length;
-    users.forEach(function (u) {
-      const li = document.createElement('li');
-      li.textContent = u;
-      if (u === myNick) li.classList.add('me');
-      usersEl.appendChild(li);
+  function isOpen() {
+    return Boolean(state.socket && state.socket.readyState === WebSocket.OPEN);
+  }
+
+  function sendPayload(payload) {
+    if (!isOpen()) return false;
+    state.socket.send(JSON.stringify(payload));
+    return true;
+  }
+
+  function showToast(message, isError = true) {
+    clearTimeout(toastTimer);
+    el.toast.textContent = message;
+    el.toast.classList.toggle('error', isError);
+    el.toast.hidden = false;
+    toastTimer = setTimeout(() => { el.toast.hidden = true; }, 4500);
+  }
+
+  function setConnection(status) {
+    const labels = {
+      connecting: 'Подключение…', online: 'В сети', offline: 'Не в сети', error: 'Ошибка соединения'
+    };
+    el.connectionStatus.textContent = labels[status] || labels.offline;
+    el.connectionStatus.className = `connection-status ${status}`;
+    updateComposer();
+  }
+
+  function updateComposer() {
+    el.sendBtn.disabled = !state.currentTarget || !isOpen();
+    el.messageInput.disabled = !state.currentTarget;
+  }
+
+  function updateUserUI() {
+    const user = state.user;
+    if (!user) {
+      el.userDisplay.textContent = 'Пользователь';
+      el.userLogin.textContent = '';
+      return;
+    }
+    const name = user.display_name || user.login;
+    state.userNames.set(Number(user.id), name);
+    el.userDisplay.textContent = name;
+    el.userLogin.textContent = `@${user.login} · ID #${user.id}`;
+  }
+
+  function showAuth(message = '') {
+    closeDrawers();
+    el.app.hidden = true;
+    el.authScreen.hidden = false;
+    el.authError.textContent = message;
+  }
+
+  function showApp() {
+    el.authScreen.hidden = true;
+    el.app.hidden = false;
+    updateUserUI();
+    updateComposer();
+  }
+
+  function setAuthMode(mode) {
+    state.authMode = mode;
+    const register = mode === 'register';
+    el.displayField.hidden = !register;
+    el.authDisplay.required = register;
+    el.authPassword.autocomplete = register ? 'new-password' : 'current-password';
+    el.authSubmit.textContent = register ? 'Создать аккаунт' : 'Войти';
+    el.loginTab.classList.toggle('active', !register);
+    el.registerTab.classList.toggle('active', register);
+    el.authError.textContent = '';
+  }
+
+  async function api(path, options = {}) {
+    const headers = Object.assign({'Content-Type': 'application/json'}, options.headers || {});
+    if (state.token) headers.Authorization = `Bearer ${state.token}`;
+    const response = await fetch(path, Object.assign({}, options, {headers}));
+    let data = null;
+    try { data = await response.json(); } catch (_) { /* пустой ответ */ }
+    if (!response.ok) {
+      const detail = data && typeof data.detail === 'string' ? data.detail : `Ошибка ${response.status}`;
+      const error = new Error(detail);
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+
+  function clearSession(message = '') {
+    state.manuallyClosed = true;
+    clearTimeout(state.reconnectTimer);
+    state.reconnectTimer = null;
+    if (state.socket) {
+      const socket = state.socket;
+      state.socket = null;
+      try { socket.close(); } catch (_) { /* ignore */ }
+    }
+    state.token = '';
+    state.user = null;
+    state.currentTarget = null;
+    state.rooms = [];
+    state.dialogs = [];
+    state.joined.clear();
+    state.messages.clear();
+    state.hasMore.clear();
+    state.online.clear();
+    state.userNames.clear();
+    state.historyRequests.clear();
+    state.olderPending.clear();
+    removeToken();
+    setConnection('offline');
+    showAuth(message);
+  }
+
+  function saveSession(data) {
+    state.token = data.access_token;
+    state.user = data.user;
+    saveToken(state.token);
+    updateUserUI();
+    showApp();
+    connect();
+  }
+
+  function connect() {
+    if (!state.token) return;
+    if (state.socket && (state.socket.readyState === WebSocket.OPEN || state.socket.readyState === WebSocket.CONNECTING)) return;
+    clearTimeout(state.reconnectTimer);
+    state.reconnectTimer = null;
+    state.manuallyClosed = false;
+    const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+    const socket = new WebSocket(`${scheme}://${location.host}/ws?token=${encodeURIComponent(state.token)}`);
+    state.socket = socket;
+    setConnection('connecting');
+
+    socket.onopen = () => {
+      if (state.socket !== socket) return;
+      setConnection('online');
+    };
+    socket.onmessage = (event) => {
+      if (state.socket !== socket) return;
+      let data;
+      try { data = JSON.parse(event.data); } catch (_) { return; }
+      switch (data.type) {
+        case 'hello':
+          state.user = {id: Number(data.user_id), login: data.login, display_name: data.display};
+          updateUserUI();
+          loadLists();
+          if (state.currentTarget) subscribe(state.currentTarget);
+          break;
+        case 'history': handleHistory(data); break;
+        case 'chat': handleChat(data); break;
+        case 'online':
+          state.online.set(data.target, (data.users || []).map(Number));
+          if (data.target === state.currentTarget) renderOnline();
+          break;
+        case 'error': handleError(data); break;
+        case 'join':
+        case 'leave':
+          // Online list обновляется отдельным событием online.
+          break;
+        default: break;
+      }
+    };
+    socket.onerror = () => {
+      if (state.socket === socket) setConnection('error');
+    };
+    socket.onclose = (event) => {
+      if (state.socket !== socket) return;
+      state.socket = null;
+      state.joined.clear();
+      state.historyRequests.clear();
+      state.olderPending.clear();
+      state.online.clear();
+      setConnection('offline');
+      if (event.code === 4001) {
+        clearSession('Сессия истекла. Войдите снова.');
+        return;
+      }
+      if (!state.manuallyClosed && state.token) {
+        state.reconnectTimer = setTimeout(() => {
+          state.reconnectTimer = null;
+          connect();
+        }, 1500);
+      }
+    };
+  }
+
+  function roomTarget(id) { return `room:${id}`; }
+
+  function dialogTarget(partnerId) {
+    if (!state.user) return '';
+    const me = Number(state.user.id);
+    const other = Number(partnerId);
+    return `dm:${Math.min(me, other)}:${Math.max(me, other)}`;
+  }
+
+  function dialogPartner(target) {
+    if (!state.user || !target.startsWith('dm:')) return null;
+    const parts = target.split(':').map(Number);
+    const me = Number(state.user.id);
+    return parts[1] === me ? parts[2] : parts[1];
+  }
+
+  function findDialog(target) {
+    return state.dialogs.find((dialog) => dialogTarget(dialog.partner_id) === target);
+  }
+
+  function addListItem(list, target, title, subtitle) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `list-item${target === state.currentTarget ? ' active' : ''}`;
+    const strong = document.createElement('strong');
+    strong.textContent = title;
+    const small = document.createElement('small');
+    small.textContent = subtitle;
+    button.append(strong, small);
+    button.addEventListener('click', () => selectTarget(target));
+    item.appendChild(button);
+    list.appendChild(item);
+  }
+
+  function addListEmpty(list, text) {
+    const item = document.createElement('li');
+    item.className = 'list-empty';
+    item.textContent = text;
+    list.appendChild(item);
+  }
+
+  function renderLists() {
+    el.roomsList.replaceChildren();
+    el.dialogsList.replaceChildren();
+    if (!state.rooms.length) addListEmpty(el.roomsList, 'Комнат пока нет');
+    state.rooms.forEach((room) => {
+      addListItem(el.roomsList, roomTarget(room.id), `#${room.name}`, `Комната #${room.id}`);
+    });
+    if (!state.dialogs.length) addListEmpty(el.dialogsList, 'Диалогов пока нет');
+    state.dialogs.forEach((dialog) => {
+      const name = dialog.partner_display || dialog.partner_login || `Пользователь #${dialog.partner_id}`;
+      const login = dialog.partner_login ? `@${dialog.partner_login} · ` : '';
+      addListItem(el.dialogsList, dialogTarget(dialog.partner_id), name, `${login}ID #${dialog.partner_id}`);
     });
   }
 
-  function showLoginError(text) {
-    errEl.textContent = text;
-  }
-
-  function connect(nickname) {
-    ws = new WebSocket(wsUrl + '?nickname=' + encodeURIComponent(nickname));
-    ws.onopen = function () {
-      myNick = nickname;
-      loginEl.classList.add('hidden');
-      chatEl.classList.remove('hidden');
-      msgIn.focus();
-      showLoginError('');
-    };
-    ws.onmessage = function (e) {
-      let data;
-      try { data = JSON.parse(e.data); } catch (_) { return; }
-      switch (data.type) {
-        case 'welcome':
-          renderUsers(data.users || []);
-          (data.history || []).forEach(appendChat);
-          scrollDown();
-          break;
-        case 'online':
-          renderUsers(data.users || []);
-          break;
-        case 'join':
-          addSystem(data.nick + ' вошёл в чат');
-          break;
-        case 'leave':
-          addSystem(data.nick + ' покинул чат');
-          break;
-        case 'chat':
-          appendChat(data);
-          break;
-        case 'error':
-          showLoginError(data.message);
-          break;
-      }
-    };
-    ws.onclose = function (e) {
-      chatEl.classList.add('hidden');
-      loginEl.classList.remove('hidden');
-      nickIn.focus();
-      if (e.code === 4000) return; // ошибка уже показана через 'error'
-      showLoginError('Соединение разорвано. Попробуйте снова.');
-    };
-    ws.onerror = function () {
-      showLoginError('Не удалось подключиться к серверу.');
-    };
-  }
-
-  function sendMessage() {
-    const text = msgIn.value.trim();
-    if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
-    ws.send(JSON.stringify({ type: 'chat', text: text }));
-    msgIn.value = '';
-  }
-
-  document.getElementById('enter-btn').addEventListener('click', function () {
-    const nick = nickIn.value.trim();
-    if (!nick) { showLoginError('Введите никнейм'); return; }
-    if (!/^[A-Za-zА-Яа-яЁё0-9_-]{1,32}$/.test(nick)) {
-      showLoginError('Никнейм: буквы, цифры, _ или -, до 32 символов');
+  function renderChatHeader() {
+    const target = state.currentTarget;
+    if (!target) {
+      el.chatTitle.textContent = 'Выберите чат';
+      el.chatSubtitle.textContent = 'Комната или диалог';
       return;
     }
-    connect(nick);
+    if (target.startsWith('room:')) {
+      const id = Number(target.split(':')[1]);
+      const room = state.rooms.find((item) => Number(item.id) === id);
+      el.chatTitle.textContent = room ? `#${room.name}` : `Комната #${id}`;
+      el.chatSubtitle.textContent = `Комната #${id}`;
+      return;
+    }
+    const partner = dialogPartner(target);
+    const dialog = findDialog(target);
+    const name = dialog ? (dialog.partner_display || dialog.partner_login) : state.userNames.get(partner);
+    el.chatTitle.textContent = name ? `Диалог с ${name}` : `Диалог #${partner}`;
+    el.chatSubtitle.textContent = `Личный диалог · ID #${partner}`;
+  }
+
+  function userLabel(id) {
+    const numeric = Number(id);
+    if (state.user && numeric === Number(state.user.id)) {
+      return `Вы · ${state.user.display_name || state.user.login}`;
+    }
+    const name = state.userNames.get(numeric);
+    return name ? `${name} (#${numeric})` : `Пользователь #${numeric}`;
+  }
+
+  function renderOnline() {
+    const ids = state.currentTarget ? (state.online.get(state.currentTarget) || []) : [];
+    el.onlineCount.textContent = String(ids.length);
+    el.onlineList.replaceChildren();
+    if (!ids.length) addListEmpty(el.onlineList, state.currentTarget ? 'Никого нет онлайн' : 'Выберите чат');
+    ids.forEach((id) => {
+      const numeric = Number(id);
+      const self = state.user && numeric === Number(state.user.id);
+      const item = document.createElement('li');
+      const node = document.createElement(self ? 'div' : 'button');
+      if (!self) node.type = 'button';
+      node.className = `online-user${self ? ' me' : ''}`;
+      const dot = document.createElement('span');
+      dot.className = 'online-dot';
+      const label = document.createElement('span');
+      label.className = 'online-label';
+      label.textContent = userLabel(numeric);
+      node.append(dot, label);
+      if (!self) node.addEventListener('click', () => startDialog(numeric));
+      item.appendChild(node);
+      el.onlineList.appendChild(item);
+    });
+  }
+
+  function messageNode(message) {
+    const own = state.user && Number(message.from_id) === Number(state.user.id);
+    const node = document.createElement('article');
+    node.className = `message ${own ? 'own' : 'other'}`;
+    const head = document.createElement('div');
+    head.className = 'message-head';
+    const author = document.createElement('span');
+    author.className = 'message-author';
+    const fromId = Number(message.from_id);
+    author.textContent = own ? 'Вы' : (message.from_display || state.userNames.get(fromId) || `ID #${fromId}`);
+    const time = document.createElement('time');
+    time.className = 'message-time';
+    const date = new Date(message.time || '');
+    time.textContent = Number.isNaN(date.getTime()) ? '' : date.toLocaleString('ru-RU', {
+      day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+    });
+    head.append(author, time);
+    const text = document.createElement('div');
+    text.className = 'message-text';
+    text.textContent = message.text || '';
+    node.append(head, text);
+    return node;
+  }
+
+  function renderMessages(mode = 'keep') {
+    const oldHeight = el.messages.scrollHeight;
+    const oldTop = el.messages.scrollTop;
+    el.messages.replaceChildren();
+    const target = state.currentTarget;
+    const messages = target ? (state.messages.get(target) || []) : [];
+    if (!target) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'Выберите комнату или диалог слева.';
+      el.messages.appendChild(empty);
+    } else if (!messages.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = state.joined.has(target) && !state.messages.has(target)
+        ? 'Загрузка истории…' : 'Нет сообщений. Напишите первым.';
+      el.messages.appendChild(empty);
+    } else {
+      messages.forEach((message) => el.messages.appendChild(messageNode(message)));
+    }
+    if (mode === 'bottom') el.messages.scrollTop = el.messages.scrollHeight;
+    else if (mode === 'older') el.messages.scrollTop = el.messages.scrollHeight - oldHeight + oldTop;
+    else el.messages.scrollTop = oldTop;
+  }
+
+  function queueHistory(target, mode) {
+    const request = {mode};
+    if (mode === 'initial') {
+      const cached = state.messages.get(target) || [];
+      request.knownMax = cached.reduce((max, message) => Math.max(max, Number(message.id) || 0), 0);
+    }
+    if (!state.historyRequests.has(target)) state.historyRequests.set(target, []);
+    state.historyRequests.get(target).push(request);
+  }
+
+  function takeHistoryRequest(target) {
+    const queue = state.historyRequests.get(target);
+    if (!queue || !queue.length) return {mode: 'initial'};
+    const request = queue.shift();
+    if (!queue.length) state.historyRequests.delete(target);
+    return request;
+  }
+
+  function storeMessages(target, messages) {
+    const byId = new Map();
+    messages.forEach((message) => {
+      if (!message || message.id === undefined || message.id === null) return;
+      const id = Number(message.id);
+      byId.set(id, message);
+      if (message.from_display) state.userNames.set(Number(message.from_id), message.from_display);
+    });
+    state.messages.set(target, Array.from(byId.values()).sort((a, b) => Number(a.id) - Number(b.id)));
+  }
+
+  function mergeMessages(target, incoming) {
+    const existing = state.messages.get(target) || [];
+    storeMessages(target, existing.concat(incoming));
+  }
+
+  function handleHistory(data) {
+    const target = data.target;
+    const request = takeHistoryRequest(target);
+    const incoming = Array.isArray(data.messages) ? data.messages : [];
+    if (request.mode === 'older') {
+      mergeMessages(target, incoming);
+    } else {
+      // Initial page заменяет старый кэш, но не теряет новые chat-события.
+      const knownMax = request.knownMax === undefined ? Number.MAX_SAFE_INTEGER : request.knownMax;
+      const newer = (state.messages.get(target) || []).filter((message) => Number(message.id) > knownMax);
+      storeMessages(target, incoming.concat(newer));
+    }
+    state.hasMore.set(target, Boolean(data.has_more));
+    state.olderPending.delete(target);
+    if (target === state.currentTarget) renderMessages(request.mode === 'older' ? 'older' : 'bottom');
+  }
+
+  function handleChat(data) {
+    if (!data.target || data.id === undefined || data.id === null) return;
+    mergeMessages(data.target, [data]);
+    if (data.target === state.currentTarget) renderMessages('bottom');
+    if (data.target.startsWith('dm:') && !findDialog(data.target)) loadLists();
+  }
+
+  function handleError(data) {
+    showToast(data.message || 'Ошибка сервера');
+    if (!data.target) return;
+    const queue = state.historyRequests.get(data.target);
+    if (queue && queue.length) queue.shift();
+    if (queue && !queue.length) state.historyRequests.delete(data.target);
+    state.olderPending.delete(data.target);
+    if (/не найдена|нет доступа|некорректный target|пользователь не найден/i.test(data.message || '')) {
+      state.joined.delete(data.target);
+    }
+    if (data.target === state.currentTarget) renderMessages('keep');
+  }
+
+  function subscribe(target) {
+    if (!target || !isOpen() || state.joined.has(target)) return;
+    state.joined.add(target);
+    queueHistory(target, 'initial');
+    if (!sendPayload({type: 'join', target})) {
+      state.joined.delete(target);
+      takeHistoryRequest(target);
+    }
+  }
+
+  function selectTarget(target) {
+    if (!target) return;
+    closeDrawers();
+    if (target === state.currentTarget) {
+      renderChatHeader();
+      renderOnline();
+      subscribe(target);
+      return;
+    }
+    const previous = state.currentTarget;
+    state.currentTarget = target;
+    if (previous && state.joined.has(previous)) {
+      state.joined.delete(previous);
+      sendPayload({type: 'leave_target', target: previous});
+    }
+    renderLists();
+    renderChatHeader();
+    renderOnline();
+    renderMessages('bottom');
+    updateComposer();
+    subscribe(target);
+  }
+
+  function loadOlder() {
+    const target = state.currentTarget;
+    const messages = target ? (state.messages.get(target) || []) : [];
+    if (!target || !messages.length || !state.hasMore.get(target) || state.olderPending.has(target) || !isOpen()) return;
+    const before = messages[0].id;
+    state.olderPending.add(target);
+    queueHistory(target, 'older');
+    if (!sendPayload({type: 'history', target, before, limit: 50})) {
+      state.olderPending.delete(target);
+      takeHistoryRequest(target);
+    }
+  }
+
+  function startDialog(partnerId) {
+    if (!state.user) return;
+    const id = Number(partnerId);
+    if (!Number.isInteger(id) || id <= 0 || id === Number(state.user.id)) {
+      showToast('Укажите корректный ID другого пользователя');
+      return;
+    }
+    selectTarget(dialogTarget(id));
+  }
+
+  async function loadLists() {
+    try {
+      const [rooms, dialogs] = await Promise.all([api('/rooms'), api('/dialogs')]);
+      state.rooms = Array.isArray(rooms) ? rooms : [];
+      state.dialogs = Array.isArray(dialogs) ? dialogs : [];
+      state.dialogs.forEach((dialog) => {
+        state.userNames.set(Number(dialog.partner_id), dialog.partner_display || dialog.partner_login);
+      });
+      renderLists();
+      renderChatHeader();
+      renderOnline();
+      if (!state.currentTarget) {
+        const first = state.rooms[0] || state.dialogs[0];
+        if (first) selectTarget(state.rooms[0] ? roomTarget(first.id) : dialogTarget(first.partner_id));
+      }
+    } catch (error) {
+      if (error.status === 401) clearSession('Сессия истекла. Войдите снова.');
+      else showToast(error.message || 'Не удалось загрузить списки');
+    }
+  }
+
+  function openDrawer(which) {
+    closeDrawers();
+    const panel = which === 'sidebar' ? el.sidebar : el.onlinePanel;
+    panel.classList.add('open');
+    el.drawerOverlay.hidden = false;
+  }
+
+  function closeDrawers() {
+    el.sidebar.classList.remove('open');
+    el.onlinePanel.classList.remove('open');
+    el.drawerOverlay.hidden = true;
+  }
+
+  el.loginTab.addEventListener('click', () => setAuthMode('login'));
+  el.registerTab.addEventListener('click', () => setAuthMode('register'));
+  el.authForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const register = state.authMode === 'register';
+    const body = {login: el.authLogin.value.trim(), password: el.authPassword.value};
+    if (register) body.display_name = el.authDisplay.value.trim();
+    el.authSubmit.disabled = true;
+    el.authError.textContent = '';
+    try {
+      const data = await api(register ? '/auth/register' : '/auth/login', {
+        method: 'POST', body: JSON.stringify(body)
+      });
+      el.authForm.reset();
+      saveSession(data);
+    } catch (error) {
+      el.authError.textContent = error.message || 'Не удалось войти';
+    } finally {
+      el.authSubmit.disabled = false;
+    }
   });
-  nickIn.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') document.getElementById('enter-btn').click();
+
+  el.logoutBtn.addEventListener('click', () => clearSession('Вы вышли из аккаунта.'));
+  el.newRoomBtn.addEventListener('click', () => {
+    el.roomForm.hidden = !el.roomForm.hidden;
+    if (!el.roomForm.hidden) el.roomName.focus();
   });
-  msgIn.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  el.cancelRoomBtn.addEventListener('click', () => { el.roomForm.hidden = true; });
+  el.roomForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const name = el.roomName.value.trim();
+    if (!name) return;
+    const submit = el.roomForm.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+      const room = await api('/rooms', {method: 'POST', body: JSON.stringify({name})});
+      el.roomForm.reset();
+      el.roomForm.hidden = true;
+      await loadLists();
+      selectTarget(roomTarget(room.id));
+      showToast(`Комната «${room.name}» создана`, false);
+    } catch (error) {
+      if (error.status === 401) clearSession('Сессия истекла. Войдите снова.');
+      else showToast(error.message || 'Не удалось создать комнату');
+    } finally {
+      submit.disabled = false;
+    }
   });
-  document.getElementById('send-btn').addEventListener('click', sendMessage);
+  el.dmForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    startDialog(el.dmPartnerId.value);
+    el.dmForm.reset();
+  });
+
+  el.composer.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = el.messageInput.value.trim();
+    if (!text || !state.currentTarget || !isOpen()) return;
+    if (sendPayload({type: 'chat', target: state.currentTarget, text})) el.messageInput.value = '';
+  });
+  el.messageInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      el.composer.requestSubmit();
+    }
+  });
+  el.messages.addEventListener('scroll', () => {
+    if (el.messages.scrollTop <= 40 && el.messages.scrollHeight > el.messages.clientHeight) loadOlder();
+  });
+  el.menuBtn.addEventListener('click', () => openDrawer('sidebar'));
+  el.onlineBtn.addEventListener('click', () => openDrawer('online'));
+  el.closeSidebarBtn.addEventListener('click', closeDrawers);
+  el.closeOnlineBtn.addEventListener('click', closeDrawers);
+  el.drawerOverlay.addEventListener('click', closeDrawers);
+  window.addEventListener('resize', () => { if (window.innerWidth > 760) closeDrawers(); });
+
+  setAuthMode('login');
+  if (state.token) {
+    showApp();
+    setConnection('connecting');
+    api('/auth/me').then((user) => {
+      state.user = user;
+      updateUserUI();
+      showApp();
+      connect();
+    }).catch((error) => {
+      clearSession(error.status === 401 ? 'Сессия истекла. Войдите снова.' : 'Не удалось восстановить сессию.');
+    });
+  } else {
+    showAuth();
+  }
 })();
 </script>
 </body>
