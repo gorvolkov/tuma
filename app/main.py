@@ -1,11 +1,14 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket
 from fastapi.responses import FileResponse
 
 from app.api.auth import router as auth_router
+from app.api.dialogs import router as dialogs_router
 from app.api.health import router as health_router
+from app.api.rooms import router as rooms_router
 from app.db import engine, init_db
+from app.ws import handle
 
 
 @asynccontextmanager
@@ -19,10 +22,16 @@ def create_app() -> FastAPI:
     app = FastAPI(title="tuma", lifespan=lifespan)
     app.include_router(auth_router, prefix="/auth", tags=["auth"])
     app.include_router(health_router)
+    app.include_router(rooms_router, prefix="/rooms")
+    app.include_router(dialogs_router, prefix="/dialogs")
 
     @app.get("/")
     async def index():
         return FileResponse("index.html")
+
+    @app.websocket("/ws")
+    async def websocket(ws_internal: WebSocket):
+        await handle(ws_internal)
 
     return app
 
