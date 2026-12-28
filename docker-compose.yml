@@ -1,0 +1,25 @@
+services:
+  tuma:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DB_PATH: /data/tuma.db
+      SECRET: ${SECRET:-change-me-in-production-put-a-long-random-string-here}
+    volumes:
+      - tuma_data:/data
+    command:
+      - python
+      - -m
+      - uvicorn
+      - app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --workers
+      - "1"
+    restart: unless-stopped
+
+volumes:
+  tuma_data:
