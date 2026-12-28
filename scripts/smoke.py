@@ -1,0 +1,347 @@
+"""End-to-end smoke test for Tuma using a temporary server and database."""
+
+import asyncio
+from contextlib import suppress
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+
+import websockets
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TIMEOUT = 5
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def api(base_url, method, path, body=None, token=None):
+    headers = {"Accept": "application/json"}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = Request(
+        base_url + path, data=data, headers=headers, method=method
+    )
+    try:
+        with urlopen(request, timeout=TIMEOUT) as response:
+            status = response.status
+            raw = response.read()
+    except HTTPError as exc:
+        status = exc.code
+        raw = exc.read()
+    payload = json.loads(raw) if raw else None
+    return status, payload
+
+
+def expect(response, status=200):
+    actual, payload = response
+    require(actual == status, f"Expected HTTP {status}, got {actual}: {payload}")
+    return payload
+
+
+def read_log(path):
+    try:
+        return Path(path).read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def wait_for_server(process, base_url, log_path):
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(
+                f"Server exited with code {process.returncode}:\n{read_log(log_path)}"
+            )
+        try:
+            with urlopen(base_url + "/healthz", timeout=1) as response:
+                if response.status == 200:
+                    return
+        except (URLError, TimeoutError, ConnectionError):
+            pass
+        time.sleep(0.1)
+    raise RuntimeError(f"Server did not start:\n{read_log(log_path)}")
+
+
+async def receive(ws, predicate):
+    async def loop():
+        while True:
+            message = json.loads(await ws.recv())
+            if predicate(message):
+                return message
+
+    return await asyncio.wait_for(loop(), timeout=TIMEOUT)
+
+
+async def receive_type(ws, message_type, target=None):
+    return await receive(
+        ws,
+        lambda message: message.get("type") == message_type
+        and (target is None or message.get("target") == target),
+    )
+
+
+async def receive_online(ws, target, users):
+    return await receive(
+        ws,
+        lambda message: message.get("type") == "online"
+        and message.get("target") == target
+        and set(message.get("users", [])) == set(users)
+        and len(message.get("users", [])) == len(users),
+    )
+
+
+async def open_ws(base_url, token):
+    ws_url = base_url.replace("http://", "ws://", 1) + "/ws?token=" + quote(
+        token, safe=""
+    )
+    ws = await websockets.connect(
+        ws_url, open_timeout=TIMEOUT, close_timeout=2
+    )
+    hello = await receive_type(ws, "hello")
+    return ws, hello
+
+
+async def run_checks(base_url):
+    with urlopen(base_url + "/", timeout=TIMEOUT) as response:
+        html = response.read().decode("utf-8")
+        require(response.status == 200 and "<html" in html.lower(), "Index is unavailable")
+
+    alice = expect(
+        api(
+            base_url,
+            "POST",
+            "/auth/register",
+            {"login": "smoke_alice", "password": "secret1", "display_name": "Alice"},
+        )
+    )
+    bob = expect(
+        api(
+            base_url,
+            "POST",
+            "/auth/register",
+            {"login": "smoke_bob", "password": "secret2", "display_name": "Bob"},
+        )
+    )
+    alice_id = alice["user"]["id"]
+    bob_id = bob["user"]["id"]
+    alice_token = alice["access_token"]
+    bob_token = bob["access_token"]
+
+    login = expect(
+        api(
+            base_url,
+            "POST",
+            "/auth/login",
+            {"login": "smoke_alice", "password": "secret1"},
+        )
+    )
+    alice_token = login["access_token"]
+    me = expect(api(base_url, "GET", "/auth/me", token=alice_token))
+    require(me["id"] == alice_id, "Wrong user returned by /auth/me")
+
+    room = expect(
+        api(
+            base_url,
+            "POST",
+            "/rooms",
+            {"name": "Smoke Room"},
+            token=alice_token,
+        )
+    )
+    room_target = f"room:{room['id']}"
+    rooms = expect(api(base_url, "GET", "/rooms"))
+    require(any(item["id"] == room["id"] for item in rooms), "Room was not listed")
+
+    alice_ws, alice_hello = await open_ws(base_url, alice_token)
+    bob_ws, bob_hello = await open_ws(base_url, bob_token)
+    require(alice_hello["user_id"] == alice_id, "Wrong Alice WebSocket identity")
+    require(bob_hello["user_id"] == bob_id, "Wrong Bob WebSocket identity")
+
+    try:
+        await alice_ws.send(json.dumps({"type": "join", "target": room_target}))
+        await receive_type(alice_ws, "history", room_target)
+        await receive_type(alice_ws, "join", room_target)
+        await receive_online(alice_ws, room_target, {alice_id})
+
+        await bob_ws.send(json.dumps({"type": "join", "target": room_target}))
+        await receive_type(bob_ws, "history", room_target)
+        await receive_type(bob_ws, "join", room_target)
+        await receive_online(bob_ws, room_target, {alice_id, bob_id})
+        await receive_type(alice_ws, "join", room_target)
+        await receive_online(alice_ws, room_target, {alice_id, bob_id})
+
+        room_message_ids = []
+        for text in ("first room message", "second room message", "third room message"):
+            await alice_ws.send(
+                json.dumps({"type": "chat", "target": room_target, "text": text})
+            )
+            for ws in (alice_ws, bob_ws):
+                message = await receive_type(ws, "chat", room_target)
+                require(message["text"] == text, "Room message was not delivered")
+                require(message["from_id"] == alice_id, "Wrong room message sender")
+            room_message_ids.append(message["id"])
+
+        await bob_ws.send(
+            json.dumps(
+                {
+                    "type": "history",
+                    "target": room_target,
+                    "before": room_message_ids[2],
+                    "limit": 1,
+                }
+            )
+        )
+        page = await receive_type(bob_ws, "history", room_target)
+        require(
+            [message["text"] for message in page["messages"]]
+            == ["second room message"],
+            "History pagination returned the wrong page",
+        )
+        require(page["has_more"] is True, "History has_more should be true")
+
+        await bob_ws.send(
+            json.dumps({"type": "leave_target", "target": room_target})
+        )
+        leave = await receive_type(alice_ws, "leave", room_target)
+        require(leave["user_id"] == bob_id, "Wrong leave event")
+        await receive_online(alice_ws, room_target, {alice_id})
+
+        low_id, high_id = sorted((alice_id, bob_id))
+        canonical_dm = f"dm:{low_id}:{high_id}"
+        reversed_dm = f"dm:{high_id}:{low_id}"
+        await alice_ws.send(json.dumps({"type": "join", "target": reversed_dm}))
+        await receive_type(alice_ws, "history", canonical_dm)
+        await receive_type(alice_ws, "join", canonical_dm)
+        await receive_online(alice_ws, canonical_dm, {alice_id})
+
+        await bob_ws.send(json.dumps({"type": "join", "target": canonical_dm}))
+        await receive_type(bob_ws, "history", canonical_dm)
+        await receive_type(bob_ws, "join", canonical_dm)
+        await receive_online(bob_ws, canonical_dm, {alice_id, bob_id})
+        await receive_type(alice_ws, "join", canonical_dm)
+        await receive_online(alice_ws, canonical_dm, {alice_id, bob_id})
+
+        await alice_ws.send(
+            json.dumps({"type": "chat", "target": reversed_dm, "text": "private hello"})
+        )
+        for ws in (alice_ws, bob_ws):
+            message = await receive_type(ws, "chat", canonical_dm)
+            require(message["text"] == "private hello", "DM was not delivered")
+            require(message["target"] == canonical_dm, "DM target was not canonicalized")
+
+        for token, partner_id in ((alice_token, bob_id), (bob_token, alice_id)):
+            dialogs = expect(api(base_url, "GET", "/dialogs", token=token))
+            require(
+                any(item["partner_id"] == partner_id for item in dialogs),
+                "DM was not listed in dialogs",
+            )
+
+        await bob_ws.close()
+        leave = await receive_type(alice_ws, "leave", canonical_dm)
+        require(leave["user_id"] == bob_id, "Disconnect did not produce leave")
+        await receive_online(alice_ws, canonical_dm, {alice_id})
+
+        bob_login = expect(
+            api(
+                base_url,
+                "POST",
+                "/auth/login",
+                {"login": "smoke_bob", "password": "secret2"},
+            )
+        )
+        bob_ws, _ = await open_ws(base_url, bob_login["access_token"])
+        await bob_ws.send(json.dumps({"type": "join", "target": reversed_dm}))
+        history = await receive_type(bob_ws, "history", canonical_dm)
+        require(
+            any(message["text"] == "private hello" for message in history["messages"]),
+            "DM history was not restored after reconnect",
+        )
+
+        await bob_ws.send(json.dumps({"type": "join", "target": room_target}))
+        history = await receive_type(bob_ws, "history", room_target)
+        require(
+            [message["text"] for message in history["messages"]]
+            == ["first room message", "second room message", "third room message"],
+            "Room history was not restored after reconnect",
+        )
+    finally:
+        for ws in (alice_ws, bob_ws):
+            with suppress(Exception):
+                await ws.close()
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="tuma-smoke-") as temporary_directory:
+        temporary_path = Path(temporary_directory)
+        database_path = temporary_path / "smoke.db"
+        log_path = temporary_path / "server.log"
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        base_url = f"http://127.0.0.1:{port}"
+        environment = os.environ.copy()
+        environment.update(
+            {
+                "DB_PATH": database_path.as_posix(),
+                "SECRET": "smoke-test-secret-only",
+                "PYTHONUNBUFFERED": "1",
+            }
+        )
+        command = [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--workers",
+            "1",
+        ]
+        with log_path.open("w", encoding="utf-8") as log_file:
+            process = subprocess.Popen(
+                command,
+                cwd=ROOT,
+                env=environment,
+                stdout=log_file,
+                stderr=subprocess.STDOUT,
+            )
+            try:
+                wait_for_server(process, base_url, log_path)
+                asyncio.run(run_checks(base_url))
+            except Exception:
+                log_file.flush()
+                details = read_log(log_path)
+                if details:
+                    print(details, file=sys.stderr)
+                raise
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait()
+        print("Smoke test: OK (auth, rooms, WebSocket, DM, history)")
+
+
+if __name__ == "__main__":
+    main()
