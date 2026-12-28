@@ -1,24 +1,108 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="aelita">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tuma — мессенджер</title>
+<script>
+(() => {
+  const themes = ['aelita', 'terminal', 'sands'];
+  try {
+    const saved = localStorage.getItem('tuma_theme');
+    document.documentElement.dataset.theme = themes.includes(saved) ? saved : 'aelita';
+  } catch (_) {
+    document.documentElement.dataset.theme = 'aelita';
+  }
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Tektur:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
 <style>
   :root {
     color-scheme: dark;
-    --bg: #0d0f14;
-    --panel: #151922;
-    --panel-2: #1d2330;
-    --panel-3: #252d3c;
-    --border: #303a4b;
-    --text: #edf1f7;
-    --muted: #96a2b5;
-    --accent: #6c9cff;
-    --accent-2: #8ab4ff;
-    --own: #315fae;
-    --danger: #ff7b7b;
-    --success: #62d6a4;
+    --bg: #11090c;
+    --panel: #1a0e12;
+    --panel-2: #25141a;
+    --panel-3: #351821;
+    --border: #56212f;
+    --text: #f4ead5;
+    --muted: #c4a993;
+    --accent: #d9534f;
+    --accent-2: #f08a5d;
+    --on-accent: #17090c;
+    --own: #3d1822;
+    --own-border: #8c3248;
+    --own-text: #f4ead5;
+    --active-bg: #351821;
+    --active-border: #8c3248;
+    --danger: #f08a5d;
+    --success: #e7b65a;
+    --success-bg: #2d2114;
+    --success-border: #8c6a2d;
+    --success-text: #f4ead5;
+    --error-bg: #351319;
+    --error-border: #8c3248;
+    --error-text: #f4ead5;
+    --glow: rgba(240, 138, 93, .16);
+    --grid: rgba(240, 138, 93, .045);
+    --message-font: "IBM Plex Sans", sans-serif;
+  }
+  html[data-theme="terminal"] {
+    --bg: #0d0507;
+    --panel: #17090d;
+    --panel-2: #210d13;
+    --panel-3: #2b1119;
+    --border: #3b1923;
+    --text: #6ef7a7;
+    --muted: #4ea978;
+    --accent: #e63946;
+    --accent-2: #ff6b6b;
+    --on-accent: #0d0507;
+    --own: #12261c;
+    --own-border: #2d7a53;
+    --own-text: #6ef7a7;
+    --active-bg: #15251d;
+    --active-border: #2d7a53;
+    --danger: #ff6b6b;
+    --success: #6ef7a7;
+    --success-bg: #12261c;
+    --success-border: #2d7a53;
+    --success-text: #6ef7a7;
+    --error-bg: #2b1119;
+    --error-border: #e63946;
+    --error-text: #ff9b9b;
+    --glow: rgba(110, 247, 167, .1);
+    --grid: rgba(110, 247, 167, .035);
+    --message-font: "JetBrains Mono", monospace;
+  }
+  html[data-theme="sands"] {
+    --bg: #160b09;
+    --panel: #22110e;
+    --panel-2: #2e1713;
+    --panel-3: #40221a;
+    --border: #6d3326;
+    --text: #faeedc;
+    --muted: #d2ad91;
+    --accent: #e06d53;
+    --accent-2: #ef9b72;
+    --on-accent: #1b0c08;
+    --own: #4a2018;
+    --own-border: #a44d36;
+    --own-text: #faeedc;
+    --active-bg: #3b1c15;
+    --active-border: #e06d53;
+    --danger: #ef8a72;
+    --success: #e7b65a;
+    --success-bg: #322313;
+    --success-border: #8c6a2d;
+    --success-text: #faeedc;
+    --error-bg: #351713;
+    --error-border: #a44d36;
+    --error-text: #faeedc;
+    --glow: rgba(224, 109, 83, .17);
+    --grid: rgba(239, 155, 114, .045);
+    --message-font: "IBM Plex Sans", sans-serif;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -26,10 +110,25 @@
   body {
     margin: 0;
     overflow: hidden;
-    background: var(--bg);
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(circle at 15% 20%, var(--glow) 0 1px, transparent 1.5px),
+      radial-gradient(circle at 75% 65%, var(--glow) 0 1px, transparent 1.5px),
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 120px 120px, 180px 180px, 32px 32px, 32px 32px;
     color: var(--text);
-    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    font: 15px/1.45 "IBM Plex Sans", sans-serif;
   }
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    pointer-events: none;
+    background: repeating-linear-gradient(0deg, transparent 0 3px, var(--grid) 3px 4px);
+  }
+  h1, h2, .brand { font-family: "Tektur", sans-serif; }
   button, input, textarea { font: inherit; }
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; opacity: .5; }
@@ -42,18 +141,44 @@
     color: var(--accent-2);
     font-size: 25px;
     font-weight: 800;
-    letter-spacing: 2px;
+    letter-spacing: 3px;
+    text-shadow: 0 0 24px var(--glow);
   }
 
   /* Авторизация */
   .auth-screen {
+    position: relative;
     min-height: 100%;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     place-items: center;
-    padding: 24px;
-    background: radial-gradient(circle at 50% 0%, #1b2942 0, var(--bg) 55%);
+    padding: 72px 24px 24px;
+    background: radial-gradient(circle at 50% 0%, var(--glow) 0, transparent 42%);
   }
+  .theme-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: .5px;
+  }
+  .auth-theme-control {
+    position: absolute;
+    top: 20px;
+    right: 24px;
+  }
+  .theme-select {
+    max-width: 150px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--panel-2);
+    color: var(--text);
+    padding: 7px 24px 7px 9px;
+    font: 12px "IBM Plex Sans", sans-serif;
+    cursor: pointer;
+  }
+  .theme-select:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
   .auth-card {
     width: 100%;
     max-width: 420px;
@@ -61,9 +186,9 @@
     justify-self: center;
     padding: 32px;
     border: 1px solid var(--border);
-    border-radius: 18px;
+    border-radius: 6px;
     background: var(--panel);
-    box-shadow: 0 24px 70px #0006;
+    box-shadow: 0 24px 70px #0008, 0 0 0 1px var(--glow);
   }
   .auth-brand { margin-bottom: 22px; text-align: center; }
   .auth-card h1 { margin: 0 0 6px; font-size: 23px; text-align: center; }
@@ -95,15 +220,18 @@
     padding: 11px 12px;
   }
   .field input::placeholder, .inline-form input::placeholder, .composer textarea::placeholder {
-    color: #718096;
+    color: var(--muted);
+    opacity: .65;
   }
   .primary-button, .send-button {
     border: 0;
-    border-radius: 9px;
+    border-radius: 4px;
     background: var(--accent);
-    color: #0c1728;
+    color: var(--on-accent);
     font-weight: 700;
     padding: 11px 16px;
+    text-transform: uppercase;
+    letter-spacing: .4px;
   }
   .primary-button:hover:not(:disabled), .send-button:hover:not(:disabled) {
     background: var(--accent-2);
@@ -138,6 +266,9 @@
     gap: 10px;
   }
   .brand-row .brand { font-size: 23px; }
+  .brand-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+  .brand-actions .theme-control > span { display: none; }
+  .brand-actions .theme-select { max-width: 88px; padding: 6px 20px 6px 7px; font-size: 11px; }
   .logout-button, .icon-button, .close-button {
     border: 1px solid var(--border);
     border-radius: 8px;
@@ -192,7 +323,7 @@
     text-align: left;
   }
   .list-item:hover { background: var(--panel-2); }
-  .list-item.active { border-color: #416cb0; background: #203253; }
+  .list-item.active { border-color: var(--active-border); background: var(--active-bg); }
   .list-item strong, .list-item small {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -243,21 +374,23 @@
     max-width: min(75%, 680px);
     padding: 9px 13px;
     border: 1px solid var(--border);
-    border-radius: 13px;
+    border-radius: 7px;
     background: var(--panel-2);
+    font-family: var(--message-font);
     overflow-wrap: anywhere;
   }
   .message.own {
     align-self: flex-end;
-    border-color: #4775c5;
-    border-bottom-right-radius: 4px;
+    border-color: var(--own-border);
+    border-bottom-right-radius: 2px;
     background: var(--own);
+    color: var(--own-text);
   }
-  .message:not(.own) { align-self: flex-start; border-bottom-left-radius: 4px; }
+  .message:not(.own) { align-self: flex-start; border-bottom-left-radius: 2px; }
   .message-head { display: flex; align-items: baseline; gap: 9px; margin-bottom: 3px; }
   .message-author { color: var(--accent-2); font-size: 12px; font-weight: 700; }
-  .message.own .message-author { color: #d7e5ff; }
-  .message-time { color: #aab8ce; font-size: 11px; white-space: nowrap; }
+  .message.own .message-author { color: var(--own-text); }
+  .message-time { color: var(--muted); font-size: 11px; white-space: nowrap; }
   .message-text { white-space: pre-wrap; }
   .empty-state {
     margin: auto;
@@ -330,13 +463,17 @@
     z-index: 50;
     max-width: min(420px, calc(100vw - 44px));
     padding: 12px 16px;
-    border: 1px solid #397b62;
-    border-radius: 10px;
-    background: #193b32;
-    color: #d8ffef;
+    border: 1px solid var(--success-border);
+    border-radius: 5px;
+    background: var(--success-bg);
+    color: var(--success-text);
     box-shadow: 0 10px 35px #0007;
   }
-  .toast.error { border-color: #8b4848; background: #432323; color: #ffdada; }
+  .toast.error {
+    border-color: var(--error-border);
+    background: var(--error-bg);
+    color: var(--error-text);
+  }
 
   @media (max-width: 1000px) {
     .app { grid-template-columns: 250px minmax(0, 1fr) 190px; }
@@ -376,7 +513,14 @@
     .toast { right: 16px; bottom: 16px; left: 16px; max-width: none; }
   }
   @media (max-width: 390px) {
+    .auth-screen { padding: 64px 16px 16px; }
+    .auth-theme-control { top: 14px; right: 16px; }
     .auth-card { padding: 24px 20px; }
+    .brand-row { gap: 6px; }
+    .brand-row .brand { font-size: 20px; letter-spacing: 2px; }
+    .brand-actions { gap: 4px; }
+    .brand-actions .theme-select { max-width: 76px; }
+    .logout-button, .close-button { padding: 6px 7px; }
     .chat-header .icon-button { padding: 6px 8px; }
     .send-button { font-size: 13px; }
   }
@@ -384,6 +528,14 @@
 </head>
 <body>
 <section id="auth-screen" class="auth-screen">
+  <div class="theme-control auth-theme-control">
+    <span>Тема</span>
+    <select id="auth-theme-select" class="theme-select" aria-label="Тема оформления">
+      <option value="aelita">Аэлита</option>
+      <option value="terminal">Пульт Тумы</option>
+      <option value="sands">Пески Марса</option>
+    </select>
+  </div>
   <div class="auth-card">
     <div class="brand auth-brand">tuma</div>
     <h1>Вход в мессенджер</h1>
@@ -412,8 +564,18 @@
   <aside id="sidebar" class="sidebar" aria-label="Списки чатов">
     <div class="brand-row">
       <div class="brand">tuma</div>
-      <button id="close-sidebar" class="close-button mobile-only" type="button" aria-label="Закрыть списки">×</button>
-      <button id="logout-btn" class="logout-button" type="button">Выйти</button>
+      <div class="brand-actions">
+        <button id="close-sidebar" class="close-button mobile-only" type="button" aria-label="Закрыть списки">×</button>
+        <label class="theme-control">
+          <span>Тема</span>
+          <select id="theme-select" class="theme-select" aria-label="Тема оформления">
+            <option value="aelita">Аэлита</option>
+            <option value="terminal">Пульт Тумы</option>
+            <option value="sands">Пески Марса</option>
+          </select>
+        </label>
+        <button id="logout-btn" class="logout-button" type="button">Выйти</button>
+      </div>
     </div>
     <div class="user-card">
       <strong id="user-display">Пользователь</strong>
@@ -480,6 +642,8 @@
   'use strict';
 
   const TOKEN_KEY = 'tuma_token';
+  const THEME_KEY = 'tuma_theme';
+  const THEMES = ['aelita', 'terminal', 'sands'];
   const $ = (id) => document.getElementById(id);
   const el = {
     authScreen: $('auth-screen'), authForm: $('auth-form'), authLogin: $('auth-login'),
@@ -494,7 +658,8 @@
     closeOnlineBtn: $('close-online-btn'), chatTitle: $('chat-title'), chatSubtitle: $('chat-subtitle'),
     connectionStatus: $('connection-status'), messages: $('messages'), composer: $('composer'),
     messageInput: $('message-input'), sendBtn: $('send-btn'), onlineCount: $('online-count'),
-    onlineList: $('online-list'), drawerOverlay: $('drawer-overlay'), toast: $('toast')
+    onlineList: $('online-list'), drawerOverlay: $('drawer-overlay'), toast: $('toast'),
+    authThemeSelect: $('auth-theme-select'), themeSelect: $('theme-select')
   };
 
   const state = {
@@ -516,6 +681,15 @@
     olderPending: new Set()
   };
   let toastTimer = null;
+
+  function applyTheme(theme, persist = true) {
+    const selected = THEMES.includes(theme) ? theme : 'aelita';
+    document.documentElement.dataset.theme = selected;
+    el.authThemeSelect.value = selected;
+    el.themeSelect.value = selected;
+    if (!persist) return;
+    try { localStorage.setItem(THEME_KEY, selected); } catch (_) { /* тема останется активной на эту сессию */ }
+  }
 
   function readToken() {
     try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (_) { return ''; }
@@ -1111,6 +1285,10 @@
   el.drawerOverlay.addEventListener('click', closeDrawers);
   window.addEventListener('resize', () => { if (window.innerWidth > 760) closeDrawers(); });
 
+  [el.authThemeSelect, el.themeSelect].forEach((select) => {
+    select.addEventListener('change', () => applyTheme(select.value));
+  });
+  applyTheme(document.documentElement.dataset.theme, false);
   setAuthMode('login');
   if (state.token) {
     showApp();
