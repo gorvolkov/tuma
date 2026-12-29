@@ -130,18 +130,114 @@ async def run_checks(base_url):
             {"login": "smoke_alice", "password": "secret1", "display_name": "Alice"},
         )
     )
-    bob = expect(
+    require(alice["user"]["id"] == 1, "First user must be the admin")
+    alice_token = alice["access_token"]
+
+    expect(
         api(
             base_url,
             "POST",
             "/auth/register",
             {"login": "smoke_bob", "password": "secret2", "display_name": "Bob"},
+        ),
+        400,
+    )
+
+    invite = expect(api(base_url, "POST", "/invites", {}, token=alice_token))
+    require(invite["url"] == f"/?invite={invite['code']}", "Wrong invite URL")
+    active_invites = expect(api(base_url, "GET", "/invites", token=alice_token))
+    require(
+        any(
+            item["code"] == invite["code"] and item["status"] == "active"
+            for item in active_invites
+        ),
+        "New invite is not active",
+    )
+
+    bob = expect(
+        api(
+            base_url,
+            "POST",
+            "/auth/register",
+            {
+                "login": "smoke_bob",
+                "password": "secret2",
+                "display_name": "Bob",
+                "invite_code": invite["code"],
+            },
         )
     )
     alice_id = alice["user"]["id"]
     bob_id = bob["user"]["id"]
-    alice_token = alice["access_token"]
     bob_token = bob["access_token"]
+    require(bob_id != 1, "Only the first user can be admin")
+
+    expect(
+        api(
+            base_url,
+            "POST",
+            "/auth/register",
+            {
+                "login": "smoke_charlie",
+                "password": "secret3",
+                "invite_code": invite["code"],
+            },
+        ),
+        400,
+    )
+    expect(api(base_url, "GET", "/invites", token=bob_token), 403)
+    used_invites = expect(api(base_url, "GET", "/invites", token=alice_token))
+    used_invite = next(item for item in used_invites if item["code"] == invite["code"])
+    require(
+        used_invite["status"] == "used" and used_invite["used_by"] == bob_id,
+        "Invite was not marked as used",
+    )
+    expect(api(base_url, "DELETE", f"/invites/{invite['id']}", token=alice_token), 409)
+
+    revoked = expect(api(base_url, "POST", "/invites", {}, token=alice_token))
+    expect(api(base_url, "DELETE", f"/invites/{revoked['id']}", token=alice_token), 204)
+    expect(
+        api(
+            base_url,
+            "POST",
+            "/auth/register",
+            {
+                "login": "smoke_charlie",
+                "password": "secret3",
+                "invite_code": revoked["code"],
+            },
+        ),
+        400,
+    )
+
+    third_invite = expect(api(base_url, "POST", "/invites", {}, token=alice_token))
+    charlie = expect(
+        api(
+            base_url,
+            "POST",
+            "/auth/register",
+            {
+                "login": "smoke_charlie",
+                "password": "secret3",
+                "invite_code": third_invite["code"],
+            },
+        )
+    )
+    require(charlie["user"]["id"] == 3, "Unexpected third user id")
+    limit_invite = expect(api(base_url, "POST", "/invites", {}, token=alice_token))
+    expect(
+        api(
+            base_url,
+            "POST",
+            "/auth/register",
+            {
+                "login": "smoke_dave",
+                "password": "secret4",
+                "invite_code": limit_invite["code"],
+            },
+        ),
+        403,
+    )
 
     login = expect(
         api(
@@ -300,6 +396,7 @@ def main():
             {
                 "DB_PATH": database_path.as_posix(),
                 "SECRET": "smoke-test-secret-only",
+                "MAX_USERS": "3",
                 "PYTHONUNBUFFERED": "1",
             }
         )
@@ -340,7 +437,7 @@ def main():
                     except subprocess.TimeoutExpired:
                         process.kill()
                         process.wait()
-        print("Smoke test: OK (auth, rooms, WebSocket, DM, history)")
+        print("Smoke test: OK (invites, auth, rooms, WebSocket, DM, history)")
 
 
 if __name__ == "__main__":

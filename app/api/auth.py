@@ -5,7 +5,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import (
@@ -14,8 +15,9 @@ from app.auth import (
     hash_password,
     verify_password,
 )
+from app.config import settings
 from app.db import get_db
-from app.models import User
+from app.models import Invite, User
 
 router = APIRouter()
 security = HTTPBearer(auto_error=False)
@@ -27,6 +29,7 @@ class RegisterRequest(BaseModel):
     login: str = Field(..., min_length=3, max_length=32)
     password: str = Field(..., min_length=6, max_length=128)
     display_name: Optional[str] = Field(None, max_length=64)
+    invite_code: Optional[str] = Field(None, max_length=128)
 
 
 class LoginRequest(BaseModel):
@@ -53,6 +56,12 @@ async def _unauthorized(detail: str = "Не авторизован") -> HTTPExce
     return HTTPException(status_code=401, detail=detail, headers={"WWW-Authenticate": "Bearer"})
 
 
+def _as_utc(value: datetime.datetime) -> datetime.datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=datetime.timezone.utc)
+    return value.astimezone(datetime.timezone.utc)
+
+
 async def get_current_user(
     creds: Optional[HTTPAuthorizationCredentials] = Depends(security),
     db: AsyncSession = Depends(get_db),
@@ -76,10 +85,49 @@ async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
     existing = await db.scalar(select(User).where(User.login == login))
     if existing is not None:
         raise HTTPException(status_code=409, detail="Логин уже занят")
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    user_count = await db.scalar(select(func.count(User.id))) or 0
+    if user_count >= settings.max_users:
+        raise HTTPException(status_code=403, detail="Достигнут лимит пользователей")
+
+    invite = None
+    if user_count > 0:
+        code = (body.invite_code or "").strip()
+        if not code:
+            raise HTTPException(status_code=400, detail="Требуется код приглашения")
+        invite = await db.scalar(select(Invite).where(Invite.code == code))
+        if invite is None:
+            raise HTTPException(status_code=400, detail="Недействительный код приглашения")
+        if invite.used_by is not None:
+            raise HTTPException(status_code=400, detail="Код приглашения уже использован")
+        if _as_utc(invite.expires_at) <= now:
+            raise HTTPException(status_code=400, detail="Срок действия кода приглашения истёк")
+
     display_name = (body.display_name or "").strip() or login
     user = User(login=login, display_name=display_name, password_hash=hash_password(body.password))
+    if user_count == 0:
+        user.id = 1
     db.add(user)
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=409, detail="Логин уже занят")
+
+    if invite is not None:
+        result = await db.execute(
+            update(Invite)
+            .where(
+                Invite.id == invite.id,
+                Invite.used_by.is_(None),
+                Invite.expires_at > now,
+            )
+            .values(used_by=user.id)
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount != 1:
+            raise HTTPException(status_code=400, detail="Код приглашения больше недоступен")
+
     token = create_access_token(user.id)
     return AuthResponse(access_token=token, user=UserDto.model_validate(user))
 

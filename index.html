@@ -983,9 +983,14 @@
           <input id="auth-login" name="login" type="text" required minlength="3" maxlength="32" autocomplete="username"
             placeholder="login">
         </label>
-        <label id="display-field" class="field" hidden>Отображаемое имя
-          <input id="auth-display" name="display_name" type="text" maxlength="64" autocomplete="name"
-            placeholder="Как вас видят другие">
+        <label id="display-field" class="field" hidden>Позывной
+          <input id="auth-display" name="display_name" type="text" maxlength="64" autocomplete="nickname"
+            placeholder="Вымышленный псевдоним (без ФИО)">
+          <small class="hint">Вымышленный псевдоним (без ФИО)</small>
+        </label>
+        <label id="invite-field" class="field" hidden>Код приглашения
+          <input id="auth-invite" name="invite_code" type="text" maxlength="128" autocomplete="off"
+            placeholder="Одноразовый код" spellcheck="false">
         </label>
         <label class="field">Пароль
           <input id="auth-password" name="password" type="password" required minlength="6" maxlength="128"
@@ -1021,6 +1026,7 @@
         <strong id="user-display">Пользователь</strong>
         <span id="user-login"></span>
       </div>
+      <button id="invite-btn" class="secondary-button" type="button" hidden>Пригласить</button>
 
       <section class="sidebar-section">
         <div class="section-heading">
@@ -1093,9 +1099,10 @@
       const el = {
         authScreen: $('auth-screen'), authForm: $('auth-form'), authLogin: $('auth-login'),
         authPassword: $('auth-password'), authDisplay: $('auth-display'), displayField: $('display-field'),
+        authInvite: $('auth-invite'), inviteField: $('invite-field'),
         authSubmit: $('auth-submit'), authError: $('auth-error'), loginTab: $('login-tab'),
         registerTab: $('register-tab'), app: $('app'), userDisplay: $('user-display'),
-        userLogin: $('user-login'), logoutBtn: $('logout-btn'), roomsList: $('rooms-list'),
+        userLogin: $('user-login'), logoutBtn: $('logout-btn'), inviteBtn: $('invite-btn'), roomsList: $('rooms-list'),
         dialogsList: $('dialogs-list'), roomForm: $('room-form'), roomName: $('room-name'),
         newRoomBtn: $('new-room-btn'), cancelRoomBtn: $('cancel-room-btn'), dmForm: $('dm-form'),
         dmPartnerId: $('dm-partner-id'), sidebar: $('sidebar'), onlinePanel: $('online-panel'),
@@ -1185,12 +1192,14 @@
         if (!user) {
           el.userDisplay.textContent = 'Пользователь';
           el.userLogin.textContent = '';
+          el.inviteBtn.hidden = true;
           return;
         }
         const name = user.display_name || user.login;
         state.userNames.set(Number(user.id), name);
         el.userDisplay.textContent = name;
         el.userLogin.textContent = `@${user.login} · ID #${user.id}`;
+        el.inviteBtn.hidden = Number(user.id) !== 1;
       }
 
       function showAuth(message = '') {
@@ -1211,6 +1220,7 @@
         state.authMode = mode;
         const register = mode === 'register';
         el.displayField.hidden = !register;
+        el.inviteField.hidden = !register;
         el.authDisplay.required = register;
         el.authPassword.autocomplete = register ? 'new-password' : 'current-password';
         el.authSubmit.textContent = register ? 'Создать аккаунт' : 'Войти';
@@ -1654,13 +1664,49 @@
         el.drawerOverlay.hidden = true;
       }
 
+      async function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return;
+          } catch (_) { /* используем fallback */ }
+        }
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        const copied = document.execCommand('copy');
+        textarea.remove();
+        if (!copied) throw new Error('Не удалось скопировать ссылку');
+      }
+
+      el.inviteBtn.addEventListener('click', async () => {
+        el.inviteBtn.disabled = true;
+        try {
+          const invite = await api('/invites', {method: 'POST', body: '{}'});
+          const url = new URL(invite.url, location.origin).href;
+          await copyText(url);
+          showToast('Ссылка на приглашение скопирована', false);
+        } catch (error) {
+          showToast(error.message || 'Не удалось создать приглашение');
+        } finally {
+          el.inviteBtn.disabled = false;
+        }
+      });
+
       el.loginTab.addEventListener('click', () => setAuthMode('login'));
       el.registerTab.addEventListener('click', () => setAuthMode('register'));
       el.authForm.addEventListener('submit', async (event) => {
         event.preventDefault();
         const register = state.authMode === 'register';
         const body = {login: el.authLogin.value.trim(), password: el.authPassword.value};
-        if (register) body.display_name = el.authDisplay.value.trim();
+        if (register) {
+          body.display_name = el.authDisplay.value.trim();
+          body.invite_code = el.authInvite.value.trim();
+        }
         el.authSubmit.disabled = true;
         el.authError.textContent = '';
         try {
@@ -1734,20 +1780,27 @@
         select.addEventListener('change', () => applyTheme(select.value));
       });
       applyTheme(document.documentElement.dataset.theme, false);
-      setAuthMode('login');
-      if (state.token) {
-        showApp();
-        setConnection('connecting');
-        api('/auth/me').then((user) => {
-          state.user = user;
-          updateUserUI();
-          showApp();
-          connect();
-        }).catch((error) => {
-          clearSession(error.status === 401 ? 'Сессия истекла. Войдите снова.' : 'Не удалось восстановить сессию.');
-        });
-      } else {
+      const inviteCode = new URLSearchParams(location.search).get('invite');
+      if (inviteCode) {
+        el.authInvite.value = inviteCode;
+        setAuthMode('register');
         showAuth();
+      } else {
+        setAuthMode('login');
+        if (state.token) {
+          showApp();
+          setConnection('connecting');
+          api('/auth/me').then((user) => {
+            state.user = user;
+            updateUserUI();
+            showApp();
+            connect();
+          }).catch((error) => {
+            clearSession(error.status === 401 ? 'Сессия истекла. Войдите снова.' : 'Не удалось восстановить сессию.');
+          });
+        } else {
+          showAuth();
+        }
       }
     })();
   </script>

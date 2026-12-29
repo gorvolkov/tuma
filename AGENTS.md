@@ -7,7 +7,7 @@
 - Сервер: `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000` **строго из корня репозитория**. `index()` отдаёт `FileResponse("index.html")` — путь относителен CWD, из другой папки будет 500 на `/`.
 - UI: `http://127.0.0.1:8000`. Несколько вкладок = несколько участников.
 - Зависимости: `python -m pip install -r requirements.txt`; Python 3.12.
-- HTTP-маршруты: `GET /`, `GET /healthz`, `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `GET /rooms`, `POST /rooms`, `GET /dialogs`; WebSocket — `/ws`.
+- HTTP-маршруты: `GET /`, `GET /healthz`, `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `GET /rooms`, `POST /rooms`, `GET /dialogs`, `GET /invites`, `POST /invites`, `DELETE /invites/{id}`; WebSocket — `/ws`.
 - HTTP auth — Bearer JWT. Для WebSocket токен передаётся параметром `/ws?token=<urlencoded JWT>`.
 
 ## Протокол WebSocket v2 (`/ws?token=<urlencoded>`)
@@ -29,18 +29,19 @@
 
 - Онлайн-состояние хранится в модульном `manager` (`dict target -> dict user_id -> WebSocket`). Рестарт процесса = все «вышли»; история хранится в БД.
 - Мёртвые сокеты удаляются лениво внутри `broadcast` под `ChatManager._lock`; события `leave` и `online` рассылаются в `finally` обработчика `/ws`.
-- Модели: `User`, `Room`, `Message`; настройки `SECRET` и `DB_PATH` читаются из `.env` или переменных окружения.
+- Модели: `User`, `Invite`, `Room`, `Message`; настройки `SECRET`, `DB_PATH` и `MAX_USERS` читаются из `.env` или переменных окружения.
 - Ветка `main`, origin `https://github.com/gorvolkov/tuma.git`, уже трекает `origin/main` → после коммита достаточно `git push`. user.name/email предустановлены (gorvolkov / steppenwolfff@mail.ru), credential.helper=manager — пуш ходит без запросов.
 - `core.autocrlf=true`: предупреждения `LF will be replaced by CRLF` при `git add` — ожидаемое поведение на Windows, не ошибка.
 - `.gitignore` покрывает `__pycache__/`, `*.pyc`, venv, `.env`, `*.db*`. Лежащий в корне `__pycache__/` неотслеживаем — не удалять руками без причины.
 
 ## Тесты
 
-GitHub Actions CI (`.github/workflows/ci.yml`) автоматически запускает `python scripts/smoke.py` при push и pull request в `main`. Локально проверку выполняют тем же скриптом: зарегистрировать двух пользователей, создать комнату, подключить двух клиентов с JWT, проверить `join`/`chat`/`online`/`leave`, DM и историю после reconnect. Линтеров и форматтеров в репозитории нет. Не добавлять тулинг «на всякий случай» без задачи.
+GitHub Actions CI (`.github/workflows/ci.yml`) автоматически запускает `python scripts/smoke.py` при push и pull request в `main`. Локально проверку выполняют тем же скриптом: регистрацию первого админа без инвайта, отказ остальных без инвайта, создание, использование и отзыв инвайта, лимит `MAX_USERS`, регистрацию и вход, комнаты, WebSocket `join`/`chat`/`online`/`leave`, DM и историю после reconnect. Линтеров и форматтеров в репозитории нет. Не добавлять тулинг «на всякий случай» без задачи.
 
 ## Правила работы агента
 - Отвечай максимально кратко и по делу, без длинных рассуждений в чате.
 - Перед сохранением файла продумывай код целиком, чтобы не перезаписывать один файл по несколько раз.
 - Фронтенд (index.html) делай адаптивным под мобильные экраны (responsive CSS + мета-тег viewport).
+- Регистрация закрыта: первый пользователь (`id = 1`) становится администратором; остальным нужен валидный неиспользованный непросроченный инвайт и свободное место по `MAX_USERS`. API `/invites` доступен только администратору (`id = 1`).
 - При любых изменениях в бэкенде или API обязательно поддерживай `scripts/smoke.py` в рабочем состоянии перед `git push`: CI автоматически прогоняет его при каждом пуше в `main`.
 - После каждого завершенного этапа проверяй работоспособность, делай осмысленный `git commit` и `git push`.
