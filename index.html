@@ -306,26 +306,27 @@
     }
 
     .auth-epigraph {
-      margin: 0 0 20px;
-      padding: 12px 14px;
-      border: 1px dashed var(--border);
-      border-radius: 3px;
-      background: var(--bg);
+      margin: 0 0 22px;
+      padding: 0;
+      border: none;
+      background: transparent;
       color: var(--muted);
-      font: 12px/1.55 "Courier New", "JetBrains Mono", monospace;
-      letter-spacing: .1px;
-      text-align: left;
+      font: 12px/1.6 "Courier New", "JetBrains Mono", monospace;
+      letter-spacing: .15px;
       overflow-wrap: break-word;
     }
 
     .auth-epigraph blockquote {
       margin: 0;
+      text-align: justify;
+      hyphens: auto;
     }
 
     .auth-epigraph figcaption {
       margin-top: 8px;
-      font-size: 10px;
+      font-size: 12px;
       text-align: right;
+      opacity: .85;
     }
 
     .auth-card h1 {
@@ -1008,8 +1009,11 @@
     <div class="auth-card">
       <div class="brand auth-brand">ТУМА</div>
       <figure class="auth-epigraph">
-        <blockquote>«Стань тенью для зла, бедный сын Тумы, и кровавый глаз Сына Неба напрасно пронзит твою тень»</blockquote>
-        <figcaption>А. Н. Толстой. Аэлита. Первый рассказ Аэлиты</figcaption>
+        <blockquote>Стань тенью для&nbsp;зла, бедный сын Тумы, <br>и&nbsp;кровавый глаз Сына&nbsp;Неба напрасно
+          пронзит
+          твою&nbsp;тень
+        </blockquote>
+        <figcaption>А.&nbsp;Н. Толстой. Аэлита</figcaption>
       </figure>
       <h1>Вход в мессенджер</h1>
       <p class="muted">Комнаты, личные диалоги и история сообщений</p>
@@ -1020,8 +1024,9 @@
       <form id="auth-form">
         <label class="field">Логин
           <input id="auth-login" name="login" type="text" required minlength="3" maxlength="32" autocomplete="username"
-            placeholder="Ваш никнейм. Не используйте ФИО, email или телефон." title="Ваш никнейм. Не используйте ФИО, email или телефон.">
-          <small class="hint">Не используйте ФИО, email или телефон.</small>
+            placeholder="Ваш никнейм. Не используйте ФИО, email или телефон"
+            title="Ваш никнейм. Не используйте ФИО, email или телефон">
+          <small class="hint">Не&nbsp;используйте ФИО, email или&nbsp;телефон</small>
         </label>
         <label id="invite-field" class="field" hidden>Код приглашения
           <input id="auth-invite" name="invite_code" type="text" maxlength="128" autocomplete="off"
@@ -1174,19 +1179,19 @@
         el.authThemeSelect.value = selected;
         el.themeSelect.value = selected;
         if (!persist) return;
-        try {localStorage.setItem(THEME_KEY, selected);} catch (_) { /* тема останется активной на эту сессию */}
+        try { localStorage.setItem(THEME_KEY, selected); } catch (_) { /* тема останется активной на эту сессию */ }
       }
 
       function readToken() {
-        try {return localStorage.getItem(TOKEN_KEY) || '';} catch (_) {return '';}
+        try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (_) { return ''; }
       }
 
       function saveToken(token) {
-        try {localStorage.setItem(TOKEN_KEY, token);} catch (_) { /* localStorage может быть недоступен */}
+        try { localStorage.setItem(TOKEN_KEY, token); } catch (_) { /* localStorage может быть недоступен */ }
       }
 
       function removeToken() {
-        try {localStorage.removeItem(TOKEN_KEY);} catch (_) { /* ignore */}
+        try { localStorage.removeItem(TOKEN_KEY); } catch (_) { /* ignore */ }
       }
 
       function isOpen() {
@@ -1204,7 +1209,7 @@
         el.toast.textContent = message;
         el.toast.classList.toggle('error', isError);
         el.toast.hidden = false;
-        toastTimer = setTimeout(() => {el.toast.hidden = true;}, 4500);
+        toastTimer = setTimeout(() => { el.toast.hidden = true; }, 4500);
       }
 
       function setConnection(status) {
@@ -1260,11 +1265,11 @@
       }
 
       async function api(path, options = {}) {
-        const headers = Object.assign({'Content-Type': 'application/json'}, options.headers || {});
+        const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
         if (state.token) headers.Authorization = `Bearer ${state.token}`;
-        const response = await fetch(path, Object.assign({}, options, {headers}));
+        const response = await fetch(path, Object.assign({}, options, { headers }));
         let data = null;
-        try {data = await response.json();} catch (_) { /* пустой ответ */}
+        try { data = await response.json(); } catch (_) { /* пустой ответ */ }
         if (!response.ok) {
           const detail = data && typeof data.detail === 'string' ? data.detail : `Ошибка ${response.status}`;
           const error = new Error(detail);
@@ -1281,7 +1286,7 @@
         if (state.socket) {
           const socket = state.socket;
           state.socket = null;
-          try {socket.close();} catch (_) { /* ignore */}
+          try { socket.close(); } catch (_) { /* ignore */ }
         }
         state.token = '';
         state.user = null;
@@ -1327,10 +1332,10 @@
         socket.onmessage = (event) => {
           if (state.socket !== socket) return;
           let data;
-          try {data = JSON.parse(event.data);} catch (_) {return;}
+          try { data = JSON.parse(event.data); } catch (_) { return; }
           switch (data.type) {
             case 'hello':
-              state.user = {id: Number(data.user_id), login: data.login};
+              state.user = { id: Number(data.user_id), login: data.login };
               updateUserUI();
               loadLists();
               if (state.currentTarget) subscribe(state.currentTarget);
@@ -1373,7 +1378,7 @@
         };
       }
 
-      function roomTarget(id) {return `room:${id}`;}
+      function roomTarget(id) { return `room:${id}`; }
 
       function dialogTarget(partnerId) {
         if (!state.user) return '';
@@ -1534,7 +1539,7 @@
       }
 
       function queueHistory(target, mode) {
-        const request = {mode};
+        const request = { mode };
         if (mode === 'initial') {
           const cached = state.messages.get(target) || [];
           request.knownMax = cached.reduce((max, message) => Math.max(max, Number(message.id) || 0), 0);
@@ -1545,7 +1550,7 @@
 
       function takeHistoryRequest(target) {
         const queue = state.historyRequests.get(target);
-        if (!queue || !queue.length) return {mode: 'initial'};
+        if (!queue || !queue.length) return { mode: 'initial' };
         const request = queue.shift();
         if (!queue.length) state.historyRequests.delete(target);
         return request;
@@ -1608,7 +1613,7 @@
         if (!target || !isOpen() || state.joined.has(target)) return;
         state.joined.add(target);
         queueHistory(target, 'initial');
-        if (!sendPayload({type: 'join', target})) {
+        if (!sendPayload({ type: 'join', target })) {
           state.joined.delete(target);
           takeHistoryRequest(target);
         }
@@ -1627,7 +1632,7 @@
         state.currentTarget = target;
         if (previous && state.joined.has(previous)) {
           state.joined.delete(previous);
-          sendPayload({type: 'leave_target', target: previous});
+          sendPayload({ type: 'leave_target', target: previous });
         }
         renderLists();
         renderChatHeader();
@@ -1644,7 +1649,7 @@
         const before = messages[0].id;
         state.olderPending.add(target);
         queueHistory(target, 'older');
-        if (!sendPayload({type: 'history', target, before, limit: 50})) {
+        if (!sendPayload({ type: 'history', target, before, limit: 50 })) {
           state.olderPending.delete(target);
           takeHistoryRequest(target);
         }
@@ -1716,7 +1721,7 @@
       el.inviteBtn.addEventListener('click', async () => {
         el.inviteBtn.disabled = true;
         try {
-          const invite = await api('/invites', {method: 'POST', body: '{}'});
+          const invite = await api('/invites', { method: 'POST', body: '{}' });
           const url = new URL(invite.url, location.origin).href;
           await copyText(url);
           showToast('Ссылка на приглашение скопирована', false);
@@ -1732,7 +1737,7 @@
       el.authForm.addEventListener('submit', async (event) => {
         event.preventDefault();
         const register = state.authMode === 'register';
-        const body = {login: el.authLogin.value.trim(), password: el.authPassword.value};
+        const body = { login: el.authLogin.value.trim(), password: el.authPassword.value };
         if (register) {
           body.invite_code = el.authInvite.value.trim();
         }
@@ -1756,7 +1761,7 @@
         el.roomForm.hidden = !el.roomForm.hidden;
         if (!el.roomForm.hidden) el.roomName.focus();
       });
-      el.cancelRoomBtn.addEventListener('click', () => {el.roomForm.hidden = true;});
+      el.cancelRoomBtn.addEventListener('click', () => { el.roomForm.hidden = true; });
       el.roomForm.addEventListener('submit', async (event) => {
         event.preventDefault();
         const name = el.roomName.value.trim();
@@ -1764,7 +1769,7 @@
         const submit = el.roomForm.querySelector('button[type="submit"]');
         submit.disabled = true;
         try {
-          const room = await api('/rooms', {method: 'POST', body: JSON.stringify({name})});
+          const room = await api('/rooms', { method: 'POST', body: JSON.stringify({ name }) });
           el.roomForm.reset();
           el.roomForm.hidden = true;
           await loadLists();
@@ -1787,7 +1792,7 @@
         event.preventDefault();
         const text = el.messageInput.value.trim();
         if (!text || !state.currentTarget || !isOpen()) return;
-        if (sendPayload({type: 'chat', target: state.currentTarget, text})) el.messageInput.value = '';
+        if (sendPayload({ type: 'chat', target: state.currentTarget, text })) el.messageInput.value = '';
       });
       el.messageInput.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -1803,7 +1808,7 @@
       el.closeSidebarBtn.addEventListener('click', closeDrawers);
       el.closeOnlineBtn.addEventListener('click', closeDrawers);
       el.drawerOverlay.addEventListener('click', closeDrawers);
-      window.addEventListener('resize', () => {if (window.innerWidth > 760) closeDrawers();});
+      window.addEventListener('resize', () => { if (window.innerWidth > 760) closeDrawers(); });
 
       [el.authThemeSelect, el.themeSelect].forEach((select) => {
         select.addEventListener('change', () => applyTheme(select.value));
