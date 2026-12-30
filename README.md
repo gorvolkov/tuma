@@ -21,6 +21,30 @@ docker compose logs -f          # журналы сервера
 docker compose down             # остановка, volume с данными сохраняется
 ```
 
+## Автоматический деплой и резервные копии
+
+В GitHub Secrets добавьте:
+
+- `VPS_HOST` — IP или домен VPS;
+- `VPS_USER` — SSH-пользователь (обычно `root`);
+- `VPS_SSH_KEY` — приватный SSH-ключ с доступом к VPS.
+
+После успешной сборки и публикации образа job `deploy` выполняет на сервере `docker compose pull`, `docker compose up -d --remove-orphans` и `docker image prune -f`.
+
+Бэкап SQLite создаётся через `sqlite3.backup`, сжимается в `.gz` и сохраняется в `/opt/tuma/backups/` с датой в имени. Архивы старше 14 дней удаляются автоматически.
+
+Запуск на хосте с путём к примонтированной БД:
+
+```bash
+python3 scripts/backup_db.py --db /path/to/tuma.db --backup-dir /opt/tuma/backups
+```
+
+Ежедневный бэкап через контейнер. Добавьте строку в `crontab -e` на VPS:
+
+```cron
+0 3 * * * docker exec --user root tuma-tuma-1 python3 /app/scripts/backup_db.py --db /data/tuma.db --backup-dir /opt/tuma/backups >> /opt/tuma/backup.log 2>&1
+```
+
 ## Локальный запуск
 
 Требуется Python 3.12. Команды выполняются строго из корня репозитория:

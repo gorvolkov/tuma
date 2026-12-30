@@ -12,6 +12,7 @@ COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini ./alembic.ini
 COPY index.html ./index.html
+COPY scripts/backup_db.py ./scripts/backup_db.py
 
 RUN useradd --create-home --uid 10001 --user-group appuser \
     && mkdir -p /data \

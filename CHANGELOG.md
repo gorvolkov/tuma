@@ -5,6 +5,13 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.0.0/),
 а версии следуют [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [v0.1.4] - 2026-12-30
+
+### Added
+
+- Автоматический deploy на VPS через `appleboy/ssh-action` после успешной сборки и публикации GHCR image.
+- Горячий SQLite/WAL backup через `sqlite3.backup` с gzip-сжатием, хранением в `/opt/tuma/backups/` и удалением архивов старше 14 дней.
+
 ## [v0.1.3] - 2026-12-30
 
 ### Added
