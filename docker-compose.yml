@@ -1,8 +1,8 @@
 services:
   tuma:
-    build: .
+    image: ghcr.io/gorvolkov/tuma:latest
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       DB_PATH: /data/tuma.db
       SECRET: ${SECRET:-change-me-in-production-put-a-long-random-string-here}

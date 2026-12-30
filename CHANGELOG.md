@@ -5,6 +5,16 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.0.0/),
 а версии следуют [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [v0.1.3] - 2026-12-30
+
+### Added
+
+- GitHub Actions собирает и публикует `ghcr.io/gorvolkov/tuma:latest` после успешного smoke-теста при push в `main`.
+
+### Changed
+
+- Docker Compose использует готовый GHCR image; запуск на VPS выполняется через `docker compose pull && docker compose up -d` без сборки образа.
+
 ## [v0.1.2] - 2026-12-30
 
 ### Changed
