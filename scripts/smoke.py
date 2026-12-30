@@ -138,6 +138,22 @@ async def run_checks(base_url, database_path):
     )
     alice_token = alice["access_token"]
 
+    admin_delete = expect(
+        api(
+            base_url,
+            "DELETE",
+            "/auth/account",
+            {"password": "secret1"},
+            token=alice_token,
+        ),
+        403,
+    )
+    require(
+        "суперпользователя" in admin_delete["detail"],
+        "Admin deletion must have a clear forbidden error",
+    )
+    expect(api(base_url, "GET", "/auth/me", token=alice_token))
+
     expect(
         api(
             base_url,
@@ -291,6 +307,41 @@ async def run_checks(base_url, database_path):
         await receive_type(alice_ws, "join", room_target)
         await receive_online(alice_ws, room_target, {alice_id, bob_id})
 
+        expect(
+            api(
+                base_url,
+                "PATCH",
+                f"/rooms/{room['id']}",
+                {"name": "Bob cannot rename"},
+                token=bob_token,
+            ),
+            403,
+        )
+        expect(
+            api(
+                base_url,
+                "PATCH",
+                f"/rooms/{room['id']}",
+                {"name": "   "},
+                token=alice_token,
+            ),
+            400,
+        )
+        renamed_room = expect(
+            api(
+                base_url,
+                "PATCH",
+                f"/rooms/{room['id']}",
+                {"name": "Renamed Smoke Room"},
+                token=alice_token,
+            )
+        )
+        require(renamed_room["name"] == "Renamed Smoke Room", "Room was not renamed")
+        for ws in (alice_ws, bob_ws):
+            updated_room = await receive_type(ws, "room_updated", room_target)
+            require(updated_room["name"] == "Renamed Smoke Room", "Wrong room update event")
+        room["name"] = renamed_room["name"]
+
         room_message_ids = []
         for text in ("first room message", "second room message", "third room message"):
             await alice_ws.send(
@@ -305,6 +356,52 @@ async def run_checks(base_url, database_path):
                     "Chat message must contain from_login only",
                 )
             room_message_ids.append(message["id"])
+
+        expect(
+            api(
+                base_url,
+                "PATCH",
+                f"/messages/{room_message_ids[0]}",
+                {"text": "Bob cannot edit"},
+                token=bob_token,
+            ),
+            403,
+        )
+        expect(
+            api(
+                base_url,
+                "PATCH",
+                f"/messages/{room_message_ids[0]}",
+                {"text": "   "},
+                token=alice_token,
+            ),
+            400,
+        )
+        edited_room_text = "first room message (edited)"
+        edited_message = expect(
+            api(
+                base_url,
+                "PATCH",
+                f"/messages/{room_message_ids[0]}",
+                {"text": edited_room_text},
+                token=alice_token,
+            )
+        )
+        require(
+            edited_message["message_id"] == room_message_ids[0]
+            and edited_message["text"] == edited_room_text
+            and edited_message["is_edited"] is True
+            and edited_message["edited_at"],
+            "Message update response is incomplete",
+        )
+        for ws in (alice_ws, bob_ws):
+            updated_message = await receive_type(ws, "message_updated", room_target)
+            require(
+                updated_message["message_id"] == room_message_ids[0]
+                and updated_message["text"] == edited_room_text
+                and updated_message["is_edited"] is True,
+                "Wrong message update event",
+            )
 
         await bob_ws.send(
             json.dumps(
@@ -395,8 +492,13 @@ async def run_checks(base_url, database_path):
         history = await receive_type(bob_ws, "history", room_target)
         require(
             [message["text"] for message in history["messages"]]
-            == ["first room message", "second room message", "third room message"],
+            == [edited_room_text, "second room message", "third room message"],
             "Room history was not restored after reconnect",
+        )
+        require(
+            history["messages"][0]["is_edited"] is True
+            and history["messages"][0]["edited_at"],
+            "Edited flag was not restored in history",
         )
 
         # A message owned by somebody else cannot be deleted by Bob.
@@ -418,7 +520,7 @@ async def run_checks(base_url, database_path):
             "Deleted message is still present in history",
         )
 
-        # Only the creator can delete a room; all connected clients get the event.
+        # Only the creator or admin can delete a room; all connected clients get the event.
         disposable_room = expect(
             api(
                 base_url,
@@ -430,7 +532,7 @@ async def run_checks(base_url, database_path):
         )
         disposable_target = f"room:{disposable_room['id']}"
         expect(
-            api(base_url, "DELETE", f"/rooms/{disposable_room['id']}", token=alice_token),
+            api(base_url, "DELETE", f"/rooms/{disposable_room['id']}", token=charlie["access_token"]),
             403,
         )
         await bob_ws.send(json.dumps({"type": "join", "target": disposable_target}))
@@ -594,7 +696,8 @@ def main():
                         process.wait()
         print(
             "Smoke test: OK (migrations, invites, auth, rate limits, rooms, "
-            "WebSocket, DM, history, message/room/account deletion)"
+            "WebSocket, DM, history, message editing/deletion, room renaming/deletion, "
+            "account deletion protection)"
         )
 
 

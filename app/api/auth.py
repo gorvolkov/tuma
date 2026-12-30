@@ -163,6 +163,8 @@ async def delete_account(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
+    if user.id == 1:
+        raise HTTPException(status_code=403, detail="Аккаунт суперпользователя нельзя удалить")
     if not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=400, detail="Неверный пароль")
     user_id = user.id

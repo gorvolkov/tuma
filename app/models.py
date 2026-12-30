@@ -62,6 +62,9 @@ class Message(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.datetime.now(datetime.timezone.utc)
     )
+    edited_at: Mapped[Optional[datetime.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 Index("ix_messages_target_id", Message.chat_target, Message.id.desc())

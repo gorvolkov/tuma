@@ -741,66 +741,130 @@
       width: 100%;
     }
 
-    .message-delete,
-    .room-delete-button {
-      flex: none;
-      display: inline-grid;
-      place-items: center;
-      width: 34px;
-      height: 34px;
-      padding: 0;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--panel);
+    .message-edited {
       color: var(--muted);
+      font-size: 11px;
+      white-space: nowrap;
     }
 
-    .message-delete {
+    .message-menu-hint {
+      flex: none;
       margin-left: auto;
-      align-self: center;
+      padding: 0 4px;
+      color: var(--muted);
+      font-size: 20px;
+      line-height: 1;
+      user-select: none;
+      -webkit-touch-callout: none;
     }
 
-    .message-delete:hover,
-    .room-delete-button:hover {
-      border-color: var(--danger);
-      color: var(--danger);
-    }
-
-    .message-delete svg {
-      width: 17px;
-      height: 17px;
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-width: 1.8;
-    }
-
-    .room-delete-button {
-      color: var(--danger);
-    }
-
-    .list > li.with-action {
+    .list > li.with-context {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 44px;
       align-items: center;
       gap: 5px;
     }
 
-    .delete-account-button {
-      width: 100%;
-      min-height: 44px;
-      margin-top: 7px;
-      padding: 8px 10px;
-      border: 1px solid var(--error-border);
+    .room-menu-button {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 1px solid var(--border);
       border-radius: 8px;
-      background: var(--error-bg);
-      color: var(--danger);
-      font-size: 13px;
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 20px;
+      line-height: 1;
     }
 
-    .delete-account-button:hover {
-      border-color: var(--danger);
+    .room-menu-button:hover,
+    .room-menu-button:focus-visible {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .user-card {
+      cursor: pointer;
+      -webkit-touch-callout: none;
+    }
+
+    .user-card:hover {
+      border-color: var(--accent);
+    }
+
+    .user-card-hint {
+      font-size: 11px;
+    }
+
+    .context-menu {
+      position: fixed;
+      z-index: 110;
+      width: max-content;
+      min-width: 190px;
+      max-width: calc(100vw - 16px);
+      max-height: calc(100dvh - 16px);
+      overflow-y: auto;
+      padding: 6px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel);
+      box-shadow: 0 18px 55px #000b, 0 0 0 1px var(--glow);
+      -webkit-touch-callout: none;
+    }
+
+    .context-menu button {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+
+    .context-menu button:hover,
+    .context-menu button:focus-visible {
+      background: var(--panel-3);
+      outline: none;
+    }
+
+    .context-menu button.danger {
+      color: var(--danger);
+    }
+
+    .composer-fields {
+      flex: 1;
+      min-width: 0;
+      display: grid;
+      gap: 7px;
+    }
+
+    .composer-fields textarea {
+      width: 100%;
+    }
+
+    .edit-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      background: var(--panel-2);
+      color: var(--accent-2);
+      font-size: 12px;
+    }
+
+    .edit-banner button {
+      min-height: 32px;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--panel);
+      color: var(--text);
     }
 
     .message-text {
@@ -1179,10 +1243,8 @@
         max-width: 88%;
       }
 
-      .message-delete,
-      .room-delete-button {
-        width: 44px;
-        height: 44px;
+      .edit-banner button {
+        min-height: 44px;
       }
 
       .modal-overlay {
@@ -1341,12 +1403,12 @@
               <option value="sands">Пески Соацеры</option>
             </select>
           </label>
-          <button id="logout-btn" class="logout-button" type="button">Выйти</button>
         </div>
       </div>
-      <div class="user-card">
+      <div id="user-card" class="user-card context-trigger" data-context-trigger="account" role="button" tabindex="0"
+        aria-label="Меню аккаунта" aria-haspopup="menu">
         <strong id="user-login">Пользователь</strong>
-        <button id="delete-account-btn" class="delete-account-button" type="button">Удалить аккаунт</button>
+        <span class="user-card-hint">Нажмите для действий</span>
       </div>
       <button id="invite-btn" class="secondary-button" type="button" hidden>Пригласить</button>
 
@@ -1391,8 +1453,14 @@
       </header>
       <div id="messages" class="messages" aria-live="polite"></div>
       <form id="composer" class="composer">
-        <textarea id="message-input" rows="1" maxlength="2000" placeholder="Сообщение…"
-          aria-label="Текст сообщения"></textarea>
+        <div class="composer-fields">
+          <div id="edit-banner" class="edit-banner" hidden>
+            <span>Редактирование</span>
+            <button id="cancel-edit-btn" type="button">Отмена</button>
+          </div>
+          <textarea id="message-input" rows="1" maxlength="2000" placeholder="Сообщение…"
+            aria-label="Текст сообщения"></textarea>
+        </div>
         <button id="send-btn" class="send-button" type="submit" disabled>Отправить</button>
       </form>
     </main>
@@ -1408,12 +1476,16 @@
   </div>
 
   <div id="drawer-overlay" class="drawer-overlay" hidden></div>
+  <div id="context-menu" class="context-menu" role="menu" tabindex="-1" hidden></div>
   <div id="confirm-modal" class="modal-overlay" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-text">
       <h2 id="modal-title">Подтверждение</h2>
       <p id="modal-text"></p>
       <label id="modal-password-field" class="field" hidden>Текущий пароль
         <input id="modal-password" type="password" maxlength="128" autocomplete="current-password">
+      </label>
+      <label id="modal-input-field" class="field" hidden>Название комнаты
+        <input id="modal-input" type="text" maxlength="64" autocomplete="off">
       </label>
       <div id="modal-error" class="form-error" role="alert"></div>
       <div class="modal-actions">
@@ -1438,18 +1510,20 @@
         authInvite: $('auth-invite'), inviteField: $('invite-field'),
         authSubmit: $('auth-submit'), authError: $('auth-error'), loginTab: $('login-tab'),
         registerTab: $('register-tab'), app: $('app'),
-        userLogin: $('user-login'), logoutBtn: $('logout-btn'), inviteBtn: $('invite-btn'), roomsList: $('rooms-list'),
+        userCard: $('user-card'), userLogin: $('user-login'), inviteBtn: $('invite-btn'), roomsList: $('rooms-list'),
         dialogsList: $('dialogs-list'), roomForm: $('room-form'), roomName: $('room-name'),
         newRoomBtn: $('new-room-btn'), cancelRoomBtn: $('cancel-room-btn'), dmForm: $('dm-form'),
         dmPartnerId: $('dm-partner-id'), sidebar: $('sidebar'), onlinePanel: $('online-panel'),
         menuBtn: $('menu-btn'), onlineBtn: $('online-btn'), closeSidebarBtn: $('close-sidebar'),
         closeOnlineBtn: $('close-online-btn'), chatTitle: $('chat-title'), chatSubtitle: $('chat-subtitle'),
         connectionStatus: $('connection-status'), messages: $('messages'), composer: $('composer'),
-        messageInput: $('message-input'), sendBtn: $('send-btn'), onlineCount: $('online-count'),
+        messageInput: $('message-input'), sendBtn: $('send-btn'), editBanner: $('edit-banner'),
+        cancelEditBtn: $('cancel-edit-btn'), onlineCount: $('online-count'),
         onlineList: $('online-list'), drawerOverlay: $('drawer-overlay'), toast: $('toast'),
-        deleteAccountBtn: $('delete-account-btn'), confirmModal: $('confirm-modal'),
+        contextMenu: $('context-menu'), confirmModal: $('confirm-modal'),
         modalTitle: $('modal-title'), modalText: $('modal-text'), modalPasswordField: $('modal-password-field'),
-        modalPassword: $('modal-password'), modalError: $('modal-error'), modalCancel: $('modal-cancel'),
+        modalPassword: $('modal-password'), modalInputField: $('modal-input-field'), modalInput: $('modal-input'),
+        modalError: $('modal-error'), modalCancel: $('modal-cancel'),
         modalConfirm: $('modal-confirm'), authThemeSelect: $('auth-theme-select'), themeSelect: $('theme-select')
       };
 
@@ -1469,11 +1543,14 @@
         online: new Map(),
         userLogins: new Map(),
         historyRequests: new Map(),
-        olderPending: new Set()
+        olderPending: new Set(),
+        editing: null,
+        editSaving: false
       };
       let toastTimer = null;
       let modalAction = null;
       let modalReturnFocus = null;
+      let contextTrigger = null;
 
       function applyTheme(theme, persist = true) {
         const selected = THEMES.includes(theme) ? theme : 'aelita';
@@ -1514,17 +1591,84 @@
         toastTimer = setTimeout(() => { el.toast.hidden = true; }, 4500);
       }
 
+      function closeContextMenu(restoreFocus = false) {
+        if (el.contextMenu.hidden) return;
+        const trigger = contextTrigger;
+        el.contextMenu.hidden = true;
+        el.contextMenu.replaceChildren();
+        contextTrigger = null;
+        if (restoreFocus && trigger && trigger.isConnected) trigger.focus({ preventScroll: true });
+      }
+
+      function selectionInside(node) {
+        const selection = window.getSelection();
+        return Boolean(selection && !selection.isCollapsed && node.contains(selection.anchorNode));
+      }
+
+      function openContextMenu(trigger, items, event) {
+        if (!items.length) return;
+        closeContextMenu();
+        contextTrigger = trigger;
+        el.contextMenu.replaceChildren();
+        items.forEach((item) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.setAttribute('role', 'menuitem');
+          button.textContent = item.label;
+          if (item.danger) button.classList.add('danger');
+          button.addEventListener('click', (clickEvent) => {
+            clickEvent.stopPropagation();
+            closeContextMenu();
+            item.action();
+          });
+          el.contextMenu.appendChild(button);
+        });
+        el.contextMenu.hidden = false;
+        el.contextMenu.style.visibility = 'hidden';
+        el.contextMenu.style.left = '0px';
+        el.contextMenu.style.top = '0px';
+
+        const rect = trigger.getBoundingClientRect();
+        const hasPointer = event && (event.clientX || event.clientY);
+        const x = hasPointer ? event.clientX : rect.left + rect.width / 2;
+        const y = hasPointer ? event.clientY : rect.top + rect.height / 2;
+        const viewport = window.visualViewport;
+        const viewLeft = viewport ? viewport.offsetLeft : 0;
+        const viewTop = viewport ? viewport.offsetTop : 0;
+        const viewWidth = viewport ? viewport.width : window.innerWidth;
+        const viewHeight = viewport ? viewport.height : window.innerHeight;
+        const margin = 8;
+        const width = el.contextMenu.offsetWidth;
+        const height = el.contextMenu.offsetHeight;
+        const minLeft = viewLeft + margin;
+        const minTop = viewTop + margin;
+        const maxLeft = Math.max(minLeft, viewLeft + viewWidth - width - margin);
+        const maxTop = Math.max(minTop, viewTop + viewHeight - height - margin);
+        let left = x + 4;
+        let top = y + 4;
+        if (top + height > viewTop + viewHeight - margin) top = y - height - 8;
+        left = Math.min(Math.max(left, minLeft), maxLeft);
+        top = Math.min(Math.max(top, minTop), maxTop);
+        el.contextMenu.style.left = `${left}px`;
+        el.contextMenu.style.top = `${top}px`;
+        el.contextMenu.style.visibility = 'visible';
+        el.contextMenu.focus({ preventScroll: true });
+      }
+
       function closeModal() {
         el.confirmModal.hidden = true;
         el.modalPassword.value = '';
+        el.modalInput.value = '';
         el.modalError.textContent = '';
         el.modalPasswordField.hidden = true;
+        el.modalInputField.hidden = true;
         modalAction = null;
         if (modalReturnFocus && modalReturnFocus.isConnected) modalReturnFocus.focus();
         modalReturnFocus = null;
       }
 
-      function openConfirm({ title, text, confirmLabel = 'Удалить', password = false, onConfirm }) {
+      function openConfirm({ title, text, confirmLabel = 'Удалить', password = false, input = false, value = '', onConfirm }) {
+        closeContextMenu();
         modalReturnFocus = document.activeElement;
         modalAction = onConfirm;
         el.modalTitle.textContent = title;
@@ -1533,9 +1677,12 @@
         el.modalPasswordField.hidden = !password;
         el.modalPassword.required = password;
         el.modalPassword.value = '';
+        el.modalInputField.hidden = !input;
+        el.modalInput.required = input;
+        el.modalInput.value = input ? value : '';
         el.modalError.textContent = '';
         el.confirmModal.hidden = false;
-        (password ? el.modalPassword : el.modalCancel).focus();
+        (password ? el.modalPassword : input ? el.modalInput : el.modalCancel).focus();
       }
 
       function setConnection(status) {
@@ -1548,8 +1695,13 @@
       }
 
       function updateComposer() {
-        el.sendBtn.disabled = !state.currentTarget || !isOpen();
+        const editing = Boolean(state.editing);
+        el.editBanner.hidden = !editing;
+        el.sendBtn.textContent = editing ? 'Сохранить' : 'Отправить';
+        el.sendBtn.disabled = !state.currentTarget || !isOpen() || state.editSaving;
+        el.cancelEditBtn.disabled = state.editSaving;
         el.messageInput.disabled = !state.currentTarget;
+        el.messageInput.placeholder = editing ? 'Новый текст сообщения…' : 'Сообщение…';
       }
 
       function updateUserUI() {
@@ -1557,18 +1709,18 @@
         if (!user) {
           el.userLogin.textContent = 'Пользователь';
           el.inviteBtn.hidden = true;
-          el.deleteAccountBtn.hidden = true;
           return;
         }
         const login = user.login;
         state.userLogins.set(Number(user.id), login);
         el.userLogin.textContent = `@${login} · ID #${user.id}`;
         el.inviteBtn.hidden = Number(user.id) !== 1;
-        el.deleteAccountBtn.hidden = false;
+        el.userCard.setAttribute('aria-label', Number(user.id) === 1 ? 'Меню аккаунта суперпользователя' : 'Меню аккаунта');
       }
 
       function showAuth(message = '') {
         closeDrawers();
+        closeContextMenu();
         el.app.hidden = true;
         el.authScreen.hidden = false;
         el.authError.textContent = message;
@@ -1609,6 +1761,9 @@
 
       function clearSession(message = '') {
         closeModal();
+        closeContextMenu();
+        state.editing = null;
+        state.editSaving = false;
         state.manuallyClosed = true;
         clearTimeout(state.reconnectTimer);
         state.reconnectTimer = null;
@@ -1671,7 +1826,9 @@
               break;
             case 'history': handleHistory(data); break;
             case 'chat': handleChat(data); break;
+            case 'message_updated': handleMessageUpdated(data); break;
             case 'message_deleted': handleMessageDeleted(data); break;
+            case 'room_updated': handleRoomUpdated(data); break;
             case 'room_deleted': handleRoomDeleted(data); break;
             case 'user_deleted': handleUserDeleted(data); break;
             case 'account_deleted':
@@ -1733,8 +1890,9 @@
         return state.dialogs.find((dialog) => dialogTarget(dialog.partner_id) === target);
       }
 
-      function addListItem(list, target, title, subtitle) {
+      function addListItem(list, target, title, subtitle, onContext = null) {
         const item = document.createElement('li');
+        if (onContext) item.classList.add('with-context');
         const button = document.createElement('button');
         button.type = 'button';
         button.className = `list-item${target === state.currentTarget ? ' active' : ''}`;
@@ -1745,6 +1903,21 @@
         button.append(strong, small);
         button.addEventListener('click', () => selectTarget(target));
         item.appendChild(button);
+        if (onContext) {
+          const menuButton = document.createElement('button');
+          menuButton.type = 'button';
+          menuButton.className = 'room-menu-button context-trigger';
+          menuButton.dataset.contextTrigger = 'room';
+          menuButton.textContent = '⋯';
+          menuButton.title = 'Действия с комнатой';
+          menuButton.setAttribute('aria-label', `Действия с комнатой ${title}`);
+          menuButton.setAttribute('aria-haspopup', 'menu');
+          menuButton.addEventListener('click', (event) => {
+            event.stopPropagation();
+            onContext(menuButton, event);
+          });
+          item.appendChild(menuButton);
+        }
         list.appendChild(item);
         return { item, button };
       }
@@ -1761,18 +1934,17 @@
         el.dialogsList.replaceChildren();
         if (!state.rooms.length) addListEmpty(el.roomsList, 'Комнат пока нет');
         state.rooms.forEach((room) => {
-          const entry = addListItem(el.roomsList, roomTarget(room.id), `#${room.name}`, `Комната #${room.id}`);
-          if (state.user && room.owner_id !== null && Number(room.owner_id) === Number(state.user.id)) {
-            entry.item.classList.add('with-action');
-            const deleteButton = document.createElement('button');
-            deleteButton.type = 'button';
-            deleteButton.className = 'room-delete-button';
-            deleteButton.textContent = '×';
-            deleteButton.title = 'Удалить комнату';
-            deleteButton.setAttribute('aria-label', `Удалить комнату ${room.name}`);
-            deleteButton.addEventListener('click', () => requestRoomDeletion(room));
-            entry.item.appendChild(deleteButton);
-          }
+          const canManage = state.user && (
+            Number(state.user.id) === 1
+            || (room.owner_id !== null && Number(room.owner_id) === Number(state.user.id))
+          );
+          addListItem(
+            el.roomsList,
+            roomTarget(room.id),
+            `#${room.name}`,
+            `Комната #${room.id}`,
+            canManage ? (trigger, event) => openRoomMenu(room, trigger, event) : null
+          );
         });
         if (!state.dialogs.length) addListEmpty(el.dialogsList, 'Диалогов пока нет');
         state.dialogs.forEach((dialog) => {
@@ -1847,6 +2019,24 @@
         const own = !deleted && state.user && Number(message.from_id) === Number(state.user.id);
         const node = document.createElement('article');
         node.className = `message ${own ? 'own' : 'other'}`;
+        if (own) {
+          node.classList.add('context-trigger');
+          node.dataset.contextTrigger = 'message';
+          node.tabIndex = 0;
+          node.setAttribute('role', 'button');
+          node.setAttribute('aria-label', 'Своё сообщение. Открыть меню');
+          node.setAttribute('aria-haspopup', 'menu');
+          node.addEventListener('click', (event) => {
+            if (selectionInside(node)) return;
+            event.stopPropagation();
+            openMessageMenu(message, node, event);
+          });
+          node.addEventListener('keydown', (event) => {
+            if (event.target !== node || !['Enter', ' '].includes(event.key)) return;
+            event.preventDefault();
+            openMessageMenu(message, node, event);
+          });
+        }
         const head = document.createElement('div');
         head.className = 'message-head';
         const author = document.createElement('span');
@@ -1861,15 +2051,18 @@
           day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
         });
         head.append(author, time);
+        if (message.is_edited || message.edited_at) {
+          const edited = document.createElement('span');
+          edited.className = 'message-edited';
+          edited.textContent = '(изм.)';
+          head.appendChild(edited);
+        }
         if (own) {
-          const deleteButton = document.createElement('button');
-          deleteButton.type = 'button';
-          deleteButton.className = 'message-delete';
-          deleteButton.title = 'Удалить сообщение';
-          deleteButton.setAttribute('aria-label', 'Удалить сообщение');
-          deleteButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
-          deleteButton.addEventListener('click', () => deleteMessage(message.id, deleteButton));
-          head.appendChild(deleteButton);
+          const hint = document.createElement('span');
+          hint.className = 'message-menu-hint';
+          hint.setAttribute('aria-hidden', 'true');
+          hint.textContent = '⋯';
+          head.appendChild(hint);
         }
         const text = document.createElement('div');
         text.className = 'message-text';
@@ -1964,6 +2157,30 @@
         if (data.target.startsWith('dm:') && !findDialog(data.target)) loadLists();
       }
 
+      function handleMessageUpdated(data) {
+        const target = data.target;
+        const messages = state.messages.get(target) || [];
+        let found = false;
+        state.messages.set(target, messages.map((message) => {
+          if (Number(message.id) !== Number(data.message_id)) return message;
+          found = true;
+          return {
+            ...message,
+            text: data.text,
+            edited_at: data.edited_at,
+            is_edited: Boolean(data.is_edited)
+          };
+        }));
+        if (!found) return;
+        if (state.editing && state.editing.target === target
+          && Number(state.editing.id) === Number(data.message_id)) {
+          state.editing = null;
+          el.messageInput.value = '';
+          updateComposer();
+        }
+        if (target === state.currentTarget) renderMessages('keep');
+      }
+
       function handleMessageDeleted(data) {
         const target = data.target;
         const messages = state.messages.get(target) || [];
@@ -1971,8 +2188,27 @@
           target,
           messages.filter((message) => Number(message.id) !== Number(data.message_id))
         );
+        if (state.editing && state.editing.target === target
+          && Number(state.editing.id) === Number(data.message_id)) {
+          state.editing = null;
+          el.messageInput.value = '';
+          updateComposer();
+        }
         if (target === state.currentTarget) renderMessages('keep');
         if (target && target.startsWith('dm:')) loadLists();
+      }
+
+      function handleRoomUpdated(data) {
+        const target = data.target || roomTarget(data.room_id);
+        const room = state.rooms.find((item) => roomTarget(item.id) === target);
+        if (!room) {
+          loadLists();
+          return;
+        }
+        room.name = data.name;
+        room.owner_id = data.owner_id;
+        renderLists();
+        renderChatHeader();
       }
 
       function handleRoomDeleted(data) {
@@ -1983,6 +2219,11 @@
         state.online.delete(target);
         state.historyRequests.delete(target);
         state.olderPending.delete(target);
+        if (state.editing && state.editing.target === target) {
+          state.editing = null;
+          el.messageInput.value = '';
+          updateComposer();
+        }
         if (state.currentTarget === target) {
           if (state.joined.has(target)) sendPayload({ type: 'leave_target', target });
           state.currentTarget = null;
@@ -2021,18 +2262,90 @@
         renderMessages('keep');
       }
 
-      async function deleteMessage(messageId, button) {
+      function openMessageMenu(message, trigger, event) {
         const target = state.currentTarget;
-        button.disabled = true;
+        if (!target) return;
+        openContextMenu(trigger, [
+          { label: 'Редактировать', action: () => startEdit(message) },
+          { label: 'Удалить', danger: true, action: () => deleteMessage(message.id, target) }
+        ], event);
+      }
+
+      function startEdit(message) {
+        const target = state.currentTarget;
+        if (!target || state.editSaving) return;
+        state.editing = { id: Number(message.id), target };
+        el.messageInput.value = message.text || '';
+        updateComposer();
+        el.messageInput.focus({ preventScroll: true });
+        el.messageInput.setSelectionRange(el.messageInput.value.length, el.messageInput.value.length);
+      }
+
+      function cancelEdit() {
+        if (state.editSaving) return;
+        state.editing = null;
+        el.messageInput.value = '';
+        updateComposer();
+      }
+
+      async function deleteMessage(messageId, target) {
         try {
           await api(`/messages/${messageId}`, { method: 'DELETE' });
           handleMessageDeleted({ message_id: Number(messageId), target });
         } catch (error) {
           if (error.status === 401) clearSession('Сессия истекла. Войдите снова.');
           else showToast(error.message || 'Не удалось удалить сообщение');
-        } finally {
-          button.disabled = false;
         }
+      }
+
+      function requestAccountDeletion() {
+        if (!state.user || Number(state.user.id) === 1) return;
+        openConfirm({
+          title: 'Удалить аккаунт?',
+          text: 'Аккаунт и привязанные инвайты будут удалены. Ваши сообщения в общих чатах останутся от имени «Тень Тумы». Введите текущий пароль.',
+          confirmLabel: 'Удалить аккаунт',
+          password: true,
+          onConfirm: async (password) => {
+            await api('/auth/account', {
+              method: 'DELETE', body: JSON.stringify({ password })
+            });
+            clearSession('Аккаунт удалён. Войдите снова.');
+          }
+        });
+      }
+
+      function canManageRoom(room) {
+        return Boolean(state.user) && (
+          Number(state.user.id) === 1
+          || (room.owner_id !== null && Number(room.owner_id) === Number(state.user.id))
+        );
+      }
+
+      function openRoomMenu(room, trigger, event) {
+        if (!canManageRoom(room)) return;
+        openContextMenu(trigger, [
+          { label: 'Переименовать комнату', action: () => requestRoomRename(room) },
+          { label: 'Удалить комнату', danger: true, action: () => requestRoomDeletion(room) }
+        ], event);
+      }
+
+      function requestRoomRename(room) {
+        openConfirm({
+          title: 'Переименовать комнату',
+          text: 'Введите новое название комнаты.',
+          confirmLabel: 'Сохранить',
+          input: true,
+          value: room.name,
+          onConfirm: async (name) => {
+            const updated = await api(`/rooms/${room.id}`, {
+              method: 'PATCH', body: JSON.stringify({ name })
+            });
+            handleRoomUpdated({
+              room_id: Number(room.id), target: roomTarget(room.id),
+              name: updated.name, owner_id: updated.owner_id
+            });
+          }
+        });
       }
 
       function requestRoomDeletion(room) {
@@ -2078,6 +2391,7 @@
           subscribe(target);
           return;
         }
+        if (state.editing && state.editing.target !== target) cancelEdit();
         const previous = state.currentTarget;
         state.currentTarget = target;
         if (previous && state.joined.has(previous)) {
@@ -2206,33 +2520,52 @@
         }
       });
 
-      el.deleteAccountBtn.addEventListener('click', () => {
-        openConfirm({
-          title: 'Удалить аккаунт?',
-          text: 'Аккаунт и привязанные инвайты будут удалены. Ваши сообщения в общих чатах останутся от имени «Тень Тумы». Введите текущий пароль.',
-          confirmLabel: 'Удалить аккаунт',
-          password: true,
-          onConfirm: async (password) => {
-            await api('/auth/account', {
-              method: 'DELETE', body: JSON.stringify({ password })
-            });
-            clearSession('Аккаунт удалён. Войдите снова.');
-          }
-        });
+      function openAccountMenu(event) {
+        if (!state.user) return;
+        const items = [
+          { label: 'Выйти', action: () => clearSession('Вы вышли из аккаунта.') }
+        ];
+        if (Number(state.user.id) !== 1) {
+          items.push({ label: 'Удалить аккаунт', danger: true, action: requestAccountDeletion });
+        }
+        openContextMenu(el.userCard, items, event);
+      }
+
+      el.userCard.addEventListener('click', (event) => {
+        event.stopPropagation();
+        openAccountMenu(event);
       });
+      el.userCard.addEventListener('keydown', (event) => {
+        if (event.target !== el.userCard || !['Enter', ' '].includes(event.key)) return;
+        event.preventDefault();
+        openAccountMenu(event);
+      });
+      el.cancelEditBtn.addEventListener('click', cancelEdit);
 
       el.modalCancel.addEventListener('click', closeModal);
       el.confirmModal.addEventListener('click', (event) => {
         if (event.target === el.confirmModal) closeModal();
       });
-      el.modalPassword.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          el.modalConfirm.click();
-        }
+      [el.modalPassword, el.modalInput].forEach((input) => {
+        input.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            el.modalConfirm.click();
+          }
+        });
       });
       document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && !el.confirmModal.hidden) closeModal();
+        if (event.key !== 'Escape') return;
+        if (!el.contextMenu.hidden) {
+          event.preventDefault();
+          closeContextMenu(true);
+        } else if (!el.confirmModal.hidden) {
+          event.preventDefault();
+          closeModal();
+        } else if (state.editing) {
+          event.preventDefault();
+          cancelEdit();
+        }
       });
       el.modalConfirm.addEventListener('click', async () => {
         if (!modalAction) return;
@@ -2240,7 +2573,10 @@
         el.modalCancel.disabled = true;
         el.modalError.textContent = '';
         try {
-          await modalAction(el.modalPassword.value);
+          const value = !el.modalPasswordField.hidden
+            ? el.modalPassword.value
+            : (!el.modalInputField.hidden ? el.modalInput.value : undefined);
+          await modalAction(value);
           closeModal();
         } catch (error) {
           el.modalError.textContent = error.message || 'Не удалось выполнить действие';
@@ -2254,7 +2590,6 @@
         }
       });
 
-      el.logoutBtn.addEventListener('click', () => clearSession('Вы вышли из аккаунта.'));
       el.newRoomBtn.addEventListener('click', () => {
         el.roomForm.hidden = !el.roomForm.hidden;
         if (!el.roomForm.hidden) el.roomName.focus();
@@ -2286,10 +2621,31 @@
         el.dmForm.reset();
       });
 
-      el.composer.addEventListener('submit', (event) => {
+      el.composer.addEventListener('submit', async (event) => {
         event.preventDefault();
         const text = el.messageInput.value.trim();
         if (!text || !state.currentTarget || !isOpen()) return;
+        if (state.editing) {
+          const editing = state.editing;
+          state.editSaving = true;
+          updateComposer();
+          try {
+            const updated = await api(`/messages/${editing.id}`, {
+              method: 'PATCH', body: JSON.stringify({ text })
+            });
+            handleMessageUpdated({ ...updated, target: editing.target });
+            state.editing = null;
+            el.messageInput.value = '';
+            showToast('Сообщение обновлено', false);
+          } catch (error) {
+            if (error.status === 401) clearSession('Сессия истекла. Войдите снова.');
+            else showToast(error.message || 'Не удалось редактировать сообщение');
+          } finally {
+            state.editSaving = false;
+            updateComposer();
+          }
+          return;
+        }
         if (sendPayload({ type: 'chat', target: state.currentTarget, text })) el.messageInput.value = '';
       });
       el.messageInput.addEventListener('keydown', (event) => {
@@ -2299,6 +2655,7 @@
         }
       });
       el.messages.addEventListener('scroll', () => {
+        closeContextMenu();
         if (el.messages.scrollTop <= 40 && el.messages.scrollHeight > el.messages.clientHeight) loadOlder();
       });
       el.menuBtn.addEventListener('click', () => openDrawer('sidebar'));
@@ -2306,7 +2663,21 @@
       el.closeSidebarBtn.addEventListener('click', closeDrawers);
       el.closeOnlineBtn.addEventListener('click', closeDrawers);
       el.drawerOverlay.addEventListener('click', closeDrawers);
-      window.addEventListener('resize', () => { if (window.innerWidth > 768) closeDrawers(); });
+      document.addEventListener('click', (event) => {
+        if (el.contextMenu.hidden || el.contextMenu.contains(event.target)) return;
+        if (event.target.closest('[data-context-trigger]') === contextTrigger) return;
+        closeContextMenu();
+      });
+      document.addEventListener('contextmenu', (event) => {
+        const trigger = event.target.closest('[data-context-trigger]');
+        if (!trigger || trigger.dataset.contextTrigger === 'message' || selectionInside(trigger)) return;
+        event.preventDefault();
+        trigger.click();
+      });
+      window.addEventListener('resize', () => {
+        closeContextMenu();
+        if (window.innerWidth > 768) closeDrawers();
+      });
 
       [el.authThemeSelect, el.themeSelect].forEach((select) => {
         select.addEventListener('change', () => applyTheme(select.value));

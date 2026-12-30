@@ -209,6 +209,8 @@ async def _chat(state: WsState, raw: dict) -> None:
         "from_login": state.login,
         "text": text,
         "time": _isoformat(created),
+        "edited_at": None,
+        "is_edited": False,
     }
     await manager.broadcast(target, payload)
 
@@ -257,6 +259,8 @@ async def _history_page(
             ),
             "text": m.text,
             "time": _isoformat(m.created_at),
+            "edited_at": _isoformat(m.edited_at) if m.edited_at is not None else None,
+            "is_edited": m.edited_at is not None,
         }
         for m in rows
     ], has_more
