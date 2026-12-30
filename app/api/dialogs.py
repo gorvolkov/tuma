@@ -42,8 +42,6 @@ async def list_dialogs(user: User = Depends(get_current_user), db: AsyncSession 
     out = []
     for pid in sorted(partner_ids):
         p = await db.get(User, pid)
-        if p is None:
-            continue
         key = dm_key(me, pid)
         last = await db.scalar(
             select(Message.created_at)
@@ -53,7 +51,7 @@ async def list_dialogs(user: User = Depends(get_current_user), db: AsyncSession 
         )
         out.append({
             "partner_id": pid,
-            "partner_login": p.login,
+            "partner_login": p.login if p is not None else "Тень Тумы",
             "last_message_at": last.isoformat() if last else None,
         })
     return out

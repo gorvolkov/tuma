@@ -62,15 +62,16 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 python scripts/smoke.py
 ```
 
-Скрипт автономно поднимает сервер на свободном локальном порту и использует временную SQLite БД, которая удаляется после завершения. Проверяются применение миграций, инвайты и лимит регистраций, регистрация и вход, ограничение частоты auth-запросов, `/auth/me`, создание комнаты, WebSocket `join`/`chat`/`online`/`leave`, личные диалоги, пагинация истории и восстановление истории после переподключения.
+Скрипт автономно поднимает сервер на свободном локальном порту и использует временную SQLite БД, которая удаляется после завершения. Проверяются применение миграций, инвайты и лимит регистраций, регистрация и вход, ограничение частоты auth-запросов, `/auth/me`, создание комнаты, WebSocket `join`/`chat`/`online`/`leave`, личные диалоги, пагинация истории, восстановление истории после переподключения, а также удаление сообщений, комнат и аккаунта.
 
 ## HTTP API
 
 - `GET /` — интерфейс;
 - `GET /healthz` — проверка состояния;
-- `POST /auth/register`, `POST /auth/login`, `GET /auth/me`;
-- `GET /rooms`, `POST /rooms`;
+- `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `DELETE /auth/account` (тело: текущий `password`);
+- `GET /rooms`, `POST /rooms`, `DELETE /rooms/{id}` — только создателю комнаты;
+- `DELETE /messages/{id}` — только автору сообщения;
 - `GET /dialogs`;
 - `GET /invites`, `POST /invites`, `DELETE /invites/{id}` — только для администратора (`id = 1`).
 
-HTTP-запросы используют `Authorization: Bearer <JWT>`. WebSocket подключается к `/ws?token=<urlencoded JWT>`. Подробности протокола и targets `room:N` / `dm:A:B` описаны в `AGENTS.md`.
+HTTP-запросы используют `Authorization: Bearer <JWT>`. WebSocket подключается к `/ws?token=<urlencoded JWT>`. Сервер рассылает `message_deleted`, `room_deleted`, `user_deleted` и `account_deleted`; после удаления аккаунта его активные сокеты закрываются с кодом `4001`. Сообщения удалённого пользователя сохраняются с `from_id = NULL` и отображаются как «Тень Тумы». Подробности протокола и targets `room:N` / `dm:A:B` описаны в `AGENTS.md`.

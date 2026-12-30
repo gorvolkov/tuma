@@ -17,7 +17,7 @@ router = APIRouter()
 class InviteDto(BaseModel):
     id: int
     code: str
-    created_by: int
+    created_by: Optional[int]
     used_by: Optional[int]
     expires_at: datetime.datetime
     created_at: datetime.datetime

@@ -69,6 +69,7 @@ async def handle(ws: WebSocket) -> None:
                 await _unauthorized(ws)
                 return
             state.login = user.login
+        await manager.connect(user_id, ws)
         await ws.send_json(
             {"type": "hello", "user_id": user_id, "login": state.login}
         )
@@ -76,6 +77,7 @@ async def handle(ws: WebSocket) -> None:
     except WebSocketDisconnect:
         pass
     finally:
+        await manager.disconnect(user_id, ws)
         for target in list(state.targets):
             await manager.unsubscribe(target, user_id)
             await manager.broadcast(target, {"type": "leave", "target": target, "user_id": user_id})
@@ -130,9 +132,14 @@ async def _join(state: WsState, raw: dict) -> None:
             user_ids = (
                 await s.scalars(select(User.id).where(User.id.in_((lo_id, hi_id))))
             ).all()
-        if len(user_ids) != 2:
-            await _error(state.ws, "Пользователь не найден", target)
-            return
+            if len(user_ids) != 2:
+                # A deleted partner's messages remain readable as "Тень Тумы".
+                has_history = await s.scalar(
+                    select(Message.id).where(Message.chat_target == target).limit(1)
+                )
+                if has_history is None:
+                    await _error(state.ws, "Пользователь не найден", target)
+                    return
 
     if target in state.targets:
         return
@@ -180,6 +187,14 @@ async def _chat(state: WsState, raw: dict) -> None:
     if not text:
         return
     async with AsyncSessionLocal() as s:
+        if await s.get(User, state.user_id) is None:
+            await state.ws.close(code=4001)
+            return
+        if target.startswith("room:"):
+            room_id = int(target.split(":")[1])
+            if await s.get(Room, room_id) is None:
+                await _error(state.ws, "Комната не найдена", target)
+                return
         msg = Message(chat_target=target, from_id=state.user_id, text=text)
         s.add(msg)
         await s.flush()
@@ -223,7 +238,7 @@ async def _history_page(
         )
         has_more = len(rows) > limit
         rows = rows[:limit]
-        ids = {m.from_id for m in rows}
+        ids = {m.from_id for m in rows if m.from_id is not None}
         users: dict[int, str] = {}
         if ids:
             user_rows = await s.execute(
@@ -235,7 +250,11 @@ async def _history_page(
         {
             "id": m.id,
             "from_id": m.from_id,
-            "from_login": users.get(m.from_id, ""),
+            "from_login": (
+                users.get(m.from_id, "")
+                if m.from_id is not None
+                else "Тень Тумы"
+            ),
             "text": m.text,
             "time": _isoformat(m.created_at),
         }

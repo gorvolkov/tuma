@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -117,7 +118,7 @@ async def open_ws(base_url, token):
     return ws, hello
 
 
-async def run_checks(base_url):
+async def run_checks(base_url, database_path):
     with urlopen(base_url + "/", timeout=TIMEOUT) as response:
         html = response.read().decode("utf-8")
         require(response.status == 200 and "<html" in html.lower(), "Index is unavailable")
@@ -397,6 +398,128 @@ async def run_checks(base_url):
             == ["first room message", "second room message", "third room message"],
             "Room history was not restored after reconnect",
         )
+
+        # A message owned by somebody else cannot be deleted by Bob.
+        expect(
+            api(base_url, "DELETE", f"/messages/{room_message_ids[1]}", token=bob_login["access_token"]),
+            403,
+        )
+        expect(
+            api(base_url, "DELETE", f"/messages/{room_message_ids[1]}", token=alice_token),
+            204,
+        )
+        for ws in (alice_ws, bob_ws):
+            deleted = await receive_type(ws, "message_deleted", room_target)
+            require(deleted["message_id"] == room_message_ids[1], "Wrong deleted message id")
+        await alice_ws.send(json.dumps({"type": "history", "target": room_target}))
+        history = await receive_type(alice_ws, "history", room_target)
+        require(
+            room_message_ids[1] not in {message["id"] for message in history["messages"]},
+            "Deleted message is still present in history",
+        )
+
+        # Only the creator can delete a room; all connected clients get the event.
+        disposable_room = expect(
+            api(
+                base_url,
+                "POST",
+                "/rooms",
+                {"name": "Disposable Smoke Room"},
+                token=bob_login["access_token"],
+            )
+        )
+        disposable_target = f"room:{disposable_room['id']}"
+        expect(
+            api(base_url, "DELETE", f"/rooms/{disposable_room['id']}", token=alice_token),
+            403,
+        )
+        await bob_ws.send(json.dumps({"type": "join", "target": disposable_target}))
+        await receive_type(bob_ws, "history", disposable_target)
+        await receive_type(bob_ws, "join", disposable_target)
+        await receive_online(bob_ws, disposable_target, {bob_id})
+        await bob_ws.send(
+            json.dumps({"type": "chat", "target": disposable_target, "text": "disposable message"})
+        )
+        await receive_type(bob_ws, "chat", disposable_target)
+        expect(
+            api(base_url, "DELETE", f"/rooms/{disposable_room['id']}", token=bob_login["access_token"]),
+            204,
+        )
+        for ws in (alice_ws, bob_ws):
+            deleted_room = await receive_type(ws, "room_deleted")
+            require(deleted_room["room_id"] == disposable_room["id"], "Wrong deleted room id")
+            require(deleted_room["target"] == disposable_target, "Wrong deleted room target")
+        await alice_ws.send(json.dumps({"type": "join", "target": disposable_target}))
+        room_error = await receive_type(alice_ws, "error", disposable_target)
+        require("не найдена" in room_error["message"].lower(), "Deleted room is still joinable")
+        connection = sqlite3.connect(database_path)
+        try:
+            remaining = connection.execute(
+                "SELECT COUNT(*) FROM messages WHERE chat_target = ?",
+                (disposable_target,),
+            ).fetchone()[0]
+        finally:
+            connection.close()
+        require(remaining == 0, "Room deletion did not cascade to messages")
+
+        # Account deletion requires the current password and invalidates the session.
+        expect(
+            api(
+                base_url,
+                "DELETE",
+                "/auth/account",
+                {"password": "wrong-password"},
+                token=bob_login["access_token"],
+            ),
+            400,
+        )
+        expect(api(base_url, "GET", "/auth/me", token=bob_login["access_token"]))
+        await bob_ws.send(
+            json.dumps({"type": "chat", "target": room_target, "text": "bob room message"})
+        )
+        for ws in (alice_ws, bob_ws):
+            bob_message = await receive_type(ws, "chat", room_target)
+            require(bob_message["text"] == "bob room message", "Bob message was not delivered")
+        expect(
+            api(
+                base_url,
+                "DELETE",
+                "/auth/account",
+                {"password": "secret2"},
+                token=bob_login["access_token"],
+            ),
+            204,
+        )
+        user_deleted = await receive_type(alice_ws, "user_deleted")
+        require(user_deleted["user_id"] == bob_id, "Wrong deleted user id")
+        await asyncio.wait_for(bob_ws.wait_closed(), timeout=TIMEOUT)
+        expect(api(base_url, "GET", "/auth/me", token=bob_login["access_token"]), 401)
+        expect(
+            api(
+                base_url,
+                "POST",
+                "/auth/login",
+                {"login": "smoke_bob", "password": "secret2"},
+            ),
+            401,
+        )
+        await alice_ws.send(json.dumps({"type": "history", "target": room_target}))
+        history = await receive_type(alice_ws, "history", room_target)
+        shadow_message = next(
+            message for message in history["messages"] if message["text"] == "bob room message"
+        )
+        require(
+            shadow_message["from_id"] is None and shadow_message["from_login"] == "Тень Тумы",
+            "Deleted user's message was not preserved as shadow text",
+        )
+        dialogs = expect(api(base_url, "GET", "/dialogs", token=alice_token))
+        require(
+            any(
+                item["partner_id"] == bob_id and item["partner_login"] == "Тень Тумы"
+                for item in dialogs
+            ),
+            "Deleted user's dialog was not preserved",
+        )
     finally:
         for ws in (alice_ws, bob_ws):
             with suppress(Exception):
@@ -454,7 +577,7 @@ def main():
             )
             try:
                 wait_for_server(process, base_url, log_path)
-                asyncio.run(run_checks(base_url))
+                asyncio.run(run_checks(base_url, database_path))
             except Exception:
                 log_file.flush()
                 details = read_log(log_path)
@@ -471,7 +594,7 @@ def main():
                         process.wait()
         print(
             "Smoke test: OK (migrations, invites, auth, rate limits, rooms, "
-            "WebSocket, DM, history)"
+            "WebSocket, DM, history, message/room/account deletion)"
         )
 
 

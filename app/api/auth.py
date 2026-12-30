@@ -2,10 +2,10 @@ import datetime
 import re
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +15,7 @@ from app.auth import (
     hash_password,
     verify_password,
 )
+from app.chat import manager
 from app.config import settings
 from app.db import get_db
 from app.models import Invite, User
@@ -35,6 +36,10 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     login: str
     password: str
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(..., min_length=1, max_length=128)
 
 
 class UserDto(BaseModel):
@@ -150,3 +155,27 @@ async def login(
 @router.get("/me", response_model=UserDto)
 async def me(user: User = Depends(get_current_user)) -> UserDto:
     return UserDto.model_validate(user)
+
+
+@router.delete("/account", status_code=204)
+async def delete_account(
+    body: DeleteAccountRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    if not verify_password(body.password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Неверный пароль")
+    user_id = user.id
+    # Used invites must not become reusable after their owner is deleted.
+    await db.execute(
+        delete(Invite).where(
+            or_(Invite.created_by == user_id, Invite.used_by == user_id)
+        )
+    )
+    await db.delete(user)
+    await db.commit()
+    await manager.broadcast_all(
+        {"type": "user_deleted", "user_id": user_id}, exclude=user_id
+    )
+    await manager.close_user(user_id)
+    return Response(status_code=204)

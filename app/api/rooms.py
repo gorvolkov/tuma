@@ -1,14 +1,15 @@
 import re
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import get_current_user
+from app.chat import manager
 from app.db import get_db
-from app.models import Room, User
+from app.models import Message, Room, User
 
 router = APIRouter()
 
@@ -45,3 +46,25 @@ async def create_room(body: CreateRoomRequest, user: User = Depends(get_current_
     db.add(room)
     await db.flush()
     return RoomDto.model_validate(room)
+
+
+@router.delete("/{room_id}", status_code=204)
+async def delete_room(
+    room_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    room = await db.get(Room, room_id)
+    if room is None:
+        raise HTTPException(status_code=404, detail="Комната не найдена")
+    if room.owner_id != user.id:
+        raise HTTPException(status_code=403, detail="Только создатель может удалить комнату")
+    target = f"room:{room_id}"
+    await db.execute(delete(Message).where(Message.chat_target == target))
+    await db.delete(room)
+    await db.commit()
+    await manager.remove_target(target)
+    await manager.broadcast_all(
+        {"type": "room_deleted", "room_id": room_id, "target": target}
+    )
+    return Response(status_code=204)
