@@ -5,6 +5,13 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.0.0/),
 а версии следуют [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [v0.2.0] - 2026-12-30
+
+### Changed
+
+- Интерфейс переведён на «Тума»: добавлен эпиграф, переименованы темы, убран `display_name` из UI.
+- Backend, API и WebSocket перешли на `login`/`from_login`; колонка `users.display_name` удалена миграцией Alembic с `batch_alter_table`.
+
 ## [v0.1.4] - 2026-12-30
 
 ### Added

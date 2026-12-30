@@ -29,7 +29,6 @@ LOGIN_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
 class RegisterRequest(BaseModel):
     login: str = Field(..., min_length=3, max_length=32)
     password: str = Field(..., min_length=6, max_length=128)
-    display_name: Optional[str] = Field(None, max_length=64)
     invite_code: Optional[str] = Field(None, max_length=128)
 
 
@@ -41,7 +40,6 @@ class LoginRequest(BaseModel):
 class UserDto(BaseModel):
     id: int
     login: str
-    display_name: str
     created_at: datetime.datetime
 
     model_config = {"from_attributes": True}
@@ -109,8 +107,7 @@ async def register(
         if _as_utc(invite.expires_at) <= now:
             raise HTTPException(status_code=400, detail="Срок действия кода приглашения истёк")
 
-    display_name = (body.display_name or "").strip() or login
-    user = User(login=login, display_name=display_name, password_hash=hash_password(body.password))
+    user = User(login=login, password_hash=hash_password(body.password))
     if user_count == 0:
         user.id = 1
     db.add(user)

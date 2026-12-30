@@ -20,7 +20,6 @@ class WsState:
         self.ws = ws
         self.targets: set[str] = set()
         self.login = ""
-        self.display = ""
 
 
 def _normalize_target(value: str) -> Optional[str]:
@@ -70,9 +69,8 @@ async def handle(ws: WebSocket) -> None:
                 await _unauthorized(ws)
                 return
             state.login = user.login
-            state.display = user.display_name
         await ws.send_json(
-            {"type": "hello", "user_id": user_id, "login": state.login, "display": state.display}
+            {"type": "hello", "user_id": user_id, "login": state.login}
         )
         await _loop(state)
     except WebSocketDisconnect:
@@ -193,7 +191,7 @@ async def _chat(state: WsState, raw: dict) -> None:
         "target": target,
         "id": msg_id,
         "from_id": state.user_id,
-        "from_display": state.display,
+        "from_login": state.login,
         "text": text,
         "time": _isoformat(created),
     }
@@ -229,15 +227,15 @@ async def _history_page(
         users: dict[int, str] = {}
         if ids:
             user_rows = await s.execute(
-                select(User.id, User.display_name).where(User.id.in_(ids))
+                select(User.id, User.login).where(User.id.in_(ids))
             )
-            users = {uid: display for uid, display in user_rows.all()}
+            users = {uid: login for uid, login in user_rows.all()}
     rows.reverse()
     return [
         {
             "id": m.id,
             "from_id": m.from_id,
-            "from_display": users.get(m.from_id, ""),
+            "from_login": users.get(m.from_id, ""),
             "text": m.text,
             "time": _isoformat(m.created_at),
         }

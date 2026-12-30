@@ -54,7 +54,6 @@ async def list_dialogs(user: User = Depends(get_current_user), db: AsyncSession 
         out.append({
             "partner_id": pid,
             "partner_login": p.login,
-            "partner_display": p.display_name,
             "last_message_at": last.isoformat() if last else None,
         })
     return out

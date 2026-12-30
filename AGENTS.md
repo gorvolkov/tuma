@@ -14,14 +14,14 @@
 ## Протокол WebSocket v2 (`/ws?token=<urlencoded>`)
 
 - При подключении сервер проверяет JWT и существующего пользователя. При ошибке шлёт `error` и закрывает соединение кодом **4001**.
-- Сервер → клиент при подключении: `hello{user_id,login,display}`.
+- Сервер → клиент при подключении: `hello{user_id,login}`.
 - Клиент → сервер:
   - `{"type":"join","target":"room:N"}` — подключиться к существующей комнате;
   - `{"type":"join","target":"dm:A:B"}` — подключиться к диалогу; `A` и `B` — ID пользователей, target канонизируется как `dm:min(A,B):max(A,B)`, доступ только участникам;
   - `{"type":"leave_target","target":"..."}` — отписаться;
   - `{"type":"chat","target":"...","text":"..."}` — отправить сообщение; пустой текст игнорируется;
   - `{"type":"history","target":"...","before":<id>,"limit":50}` — подгрузить более старые сообщения уже подключённого target.
-- Сервер → клиент: `history{target,messages,has_more}`, `join{target,user_id}`, `leave{target,user_id}`, `online{target,users}`, `chat{target,id,from_id,from_display,text,time}`, `error{message,target?}`.
+- Сервер → клиент: `history{target,messages,has_more}`, `join{target,user_id}`, `leave{target,user_id}`, `online{target,users}`, `chat{target,id,from_id,from_login,text,time}`, `error{message,target?}`.
 - `online.users` — список ID пользователей, подключённых к target. При входе и выходе рассылаются полные обновления списка.
 - История читается из SQLite. По умолчанию возвращаются последние 50 сообщений в хронологическом порядке; `before` означает «сообщения с id меньше указанного», `limit` ограничен 1–100. `has_more` показывает, есть ли ещё более старые сообщения.
 - Сообщения сохраняются в SQLite до рассылки `chat`; после рестарта сервера история остаётся.

@@ -127,10 +127,14 @@ async def run_checks(base_url):
             base_url,
             "POST",
             "/auth/register",
-            {"login": "smoke_alice", "password": "secret1", "display_name": "Alice"},
+            {"login": "smoke_alice", "password": "secret1"},
         )
     )
     require(alice["user"]["id"] == 1, "First user must be the admin")
+    require(
+        alice["user"]["login"] == "smoke_alice" and "display_name" not in alice["user"],
+        "User DTO must contain login only",
+    )
     alice_token = alice["access_token"]
 
     expect(
@@ -138,7 +142,7 @@ async def run_checks(base_url):
             base_url,
             "POST",
             "/auth/register",
-            {"login": "smoke_bob", "password": "secret2", "display_name": "Bob"},
+            {"login": "smoke_bob", "password": "secret2"},
         ),
         400,
     )
@@ -162,7 +166,6 @@ async def run_checks(base_url):
             {
                 "login": "smoke_bob",
                 "password": "secret2",
-                "display_name": "Bob",
                 "invite_code": invite["code"],
             },
         )
@@ -250,6 +253,7 @@ async def run_checks(base_url):
     alice_token = login["access_token"]
     me = expect(api(base_url, "GET", "/auth/me", token=alice_token))
     require(me["id"] == alice_id, "Wrong user returned by /auth/me")
+    require(me["login"] == "smoke_alice" and "display_name" not in me, "Profile must contain login only")
 
     room = expect(
         api(
@@ -268,6 +272,10 @@ async def run_checks(base_url):
     bob_ws, bob_hello = await open_ws(base_url, bob_token)
     require(alice_hello["user_id"] == alice_id, "Wrong Alice WebSocket identity")
     require(bob_hello["user_id"] == bob_id, "Wrong Bob WebSocket identity")
+    require(
+        alice_hello["login"] == "smoke_alice" and "display" not in alice_hello,
+        "WebSocket hello must contain login only",
+    )
 
     try:
         await alice_ws.send(json.dumps({"type": "join", "target": room_target}))
@@ -291,6 +299,10 @@ async def run_checks(base_url):
                 message = await receive_type(ws, "chat", room_target)
                 require(message["text"] == text, "Room message was not delivered")
                 require(message["from_id"] == alice_id, "Wrong room message sender")
+                require(
+                    message["from_login"] == "smoke_alice" and "from_display" not in message,
+                    "Chat message must contain from_login only",
+                )
             room_message_ids.append(message["id"])
 
         await bob_ws.send(
@@ -310,6 +322,11 @@ async def run_checks(base_url):
             "History pagination returned the wrong page",
         )
         require(page["has_more"] is True, "History has_more should be true")
+        require(
+            page["messages"][0]["from_login"] == "smoke_alice"
+            and "from_display" not in page["messages"][0],
+            "History messages must contain from_login only",
+        )
 
         await bob_ws.send(
             json.dumps({"type": "leave_target", "target": room_target})
@@ -346,6 +363,10 @@ async def run_checks(base_url):
             require(
                 any(item["partner_id"] == partner_id for item in dialogs),
                 "DM was not listed in dialogs",
+            )
+            require(
+                all("partner_display" not in item for item in dialogs),
+                "Dialogs must contain partner_login only",
             )
 
         await bob_ws.close()
