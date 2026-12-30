@@ -747,40 +747,11 @@
       white-space: nowrap;
     }
 
-    .message-menu-hint {
-      flex: none;
-      margin-left: auto;
-      padding: 0 4px;
-      color: var(--muted);
-      font-size: 20px;
-      line-height: 1;
-      user-select: none;
-      -webkit-touch-callout: none;
-    }
-
-    .list > li.with-context {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 44px;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .room-menu-button {
-      width: 44px;
-      height: 44px;
-      padding: 0;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--panel-2);
-      color: var(--muted);
-      font-size: 20px;
-      line-height: 1;
-    }
-
-    .room-menu-button:hover,
-    .room-menu-button:focus-visible {
-      border-color: var(--accent);
-      color: var(--text);
+    @media (hover: none), (pointer: coarse) {
+      .list-item.context-trigger,
+      .message.context-trigger {
+        -webkit-touch-callout: none;
+      }
     }
 
     .user-card {
@@ -1817,6 +1788,54 @@
         return Boolean(selection && !selection.isCollapsed && node.contains(selection.anchorNode));
       }
 
+      function bindContextMenu(node, openMenu) {
+        node.classList.add('context-trigger');
+        node.setAttribute('aria-haspopup', 'menu');
+        let press = null;
+        const cancelPress = () => {
+          if (press) clearTimeout(press.timer);
+          press = null;
+        };
+        node.addEventListener('contextmenu', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          cancelPress();
+          openMenu(node, event);
+        });
+        node.addEventListener('touchstart', (event) => {
+          cancelPress();
+          if (event.touches.length !== 1) return;
+          const touch = event.touches[0];
+          const current = {
+            id: touch.identifier,
+            x: touch.clientX,
+            y: touch.clientY,
+            fired: false,
+            timer: null
+          };
+          press = current;
+          current.timer = setTimeout(() => {
+            if (press !== current) return;
+            current.fired = true;
+            openMenu(node, { clientX: current.x, clientY: current.y });
+          }, 450);
+        }, { passive: true });
+        node.addEventListener('touchmove', (event) => {
+          if (!press) return;
+          const touch = Array.from(event.touches).find((item) => item.identifier === press.id);
+          if (!touch || Math.hypot(touch.clientX - press.x, touch.clientY - press.y) > 10) {
+            cancelPress();
+          }
+        }, { passive: true });
+        node.addEventListener('touchend', (event) => {
+          if (!press || !Array.from(event.changedTouches).some((touch) => touch.identifier === press.id)) return;
+          const fired = press.fired;
+          cancelPress();
+          if (fired) event.preventDefault();
+        }, { passive: false });
+        node.addEventListener('touchcancel', cancelPress);
+      }
+
       function openContextMenu(trigger, items, event, reactions = [], onReaction = null) {
         if (!items.length) return;
         closeContextMenu();
@@ -2140,7 +2159,6 @@
 
       function addListItem(list, target, title, subtitle, onContext = null) {
         const item = document.createElement('li');
-        if (onContext) item.classList.add('with-context');
         const button = document.createElement('button');
         button.type = 'button';
         button.className = `list-item${target === state.currentTarget ? ' active' : ''}`;
@@ -2150,22 +2168,11 @@
         small.textContent = subtitle;
         button.append(strong, small);
         button.addEventListener('click', () => selectTarget(target));
-        item.appendChild(button);
         if (onContext) {
-          const menuButton = document.createElement('button');
-          menuButton.type = 'button';
-          menuButton.className = 'room-menu-button context-trigger';
-          menuButton.dataset.contextTrigger = 'room';
-          menuButton.textContent = '⋯';
-          menuButton.title = 'Действия с комнатой';
-          menuButton.setAttribute('aria-label', `Действия с комнатой ${title}`);
-          menuButton.setAttribute('aria-haspopup', 'menu');
-          menuButton.addEventListener('click', (event) => {
-            event.stopPropagation();
-            onContext(menuButton, event);
-          });
-          item.appendChild(menuButton);
+          button.dataset.contextTrigger = 'room';
+          bindContextMenu(button, onContext);
         }
+        item.appendChild(button);
         list.appendChild(item);
         return { item, button };
       }
@@ -2282,22 +2289,16 @@
         const node = document.createElement('article');
         node.className = `message ${own ? 'own' : 'other'}`;
         node.dataset.messageId = String(message.id);
-        node.classList.add('context-trigger');
         node.dataset.contextTrigger = 'message';
         node.tabIndex = 0;
         node.setAttribute('role', 'button');
         node.setAttribute('aria-label', own ? 'Своё сообщение. Открыть меню' : 'Сообщение. Открыть меню');
-        node.setAttribute('aria-haspopup', 'menu');
-        node.addEventListener('click', (event) => {
-          if (selectionInside(node)) return;
-          event.stopPropagation();
-          openMessageMenu(message, node, event);
-        });
         node.addEventListener('keydown', (event) => {
           if (event.target !== node || !['Enter', ' '].includes(event.key)) return;
           event.preventDefault();
           openMessageMenu(message, node, event);
         });
+        bindContextMenu(node, (trigger, event) => openMessageMenu(message, trigger, event));
         const head = document.createElement('div');
         head.className = 'message-head';
         const author = document.createElement('span');
@@ -2318,12 +2319,6 @@
           edited.textContent = '(изм.)';
           head.appendChild(edited);
         }
-        const hint = document.createElement('span');
-        hint.className = 'message-menu-hint';
-        hint.setAttribute('aria-hidden', 'true');
-        hint.textContent = '⋯';
-        head.appendChild(hint);
-
         let quote = null;
         if (message.reply) {
           const replyDeleted = Boolean(message.reply.deleted);
