@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>tuma — мессенджер</title>
+  <title>Тума — мессенджер</title>
   <script>
     (() => {
       const themes = ['aelita', 'terminal', 'sands'];
@@ -252,6 +252,8 @@
       grid-template-columns: minmax(0, 1fr);
       place-items: center;
       padding: 72px 24px 24px;
+      max-height: 100dvh;
+      overflow-y: auto;
       background: radial-gradient(circle at 50% 0%, var(--glow) 0, transparent 42%);
     }
 
@@ -299,8 +301,31 @@
     }
 
     .auth-brand {
-      margin-bottom: 22px;
+      margin-bottom: 14px;
       text-align: center;
+    }
+
+    .auth-epigraph {
+      margin: 0 0 20px;
+      padding: 12px 14px;
+      border: 1px dashed var(--border);
+      border-radius: 3px;
+      background: var(--bg);
+      color: var(--muted);
+      font: 11px/1.55 "Courier New", "JetBrains Mono", monospace;
+      letter-spacing: .1px;
+      text-align: left;
+      overflow-wrap: break-word;
+    }
+
+    .auth-epigraph blockquote {
+      margin: 0;
+    }
+
+    .auth-epigraph figcaption {
+      margin-top: 8px;
+      font-size: 10px;
+      text-align: right;
     }
 
     .auth-card h1 {
@@ -360,6 +385,10 @@
     .composer textarea::placeholder {
       color: var(--muted);
       opacity: .65;
+    }
+
+    #auth-login::placeholder {
+      font-size: clamp(9px, 2.8vw, 11px);
     }
 
     .primary-button,
@@ -911,6 +940,12 @@
       }
     }
 
+    @media (max-height: 800px) {
+      .auth-screen {
+        place-items: start center;
+      }
+    }
+
     @media (max-width: 390px) {
       .auth-screen {
         padding: 64px 16px 16px;
@@ -966,12 +1001,16 @@
         <option value="aelita">Аэлита</option>
         <option value="los">Лось</option>
         <option value="gusev">Гусев</option>
-        <option value="terminal">Пульт</option>
-        <option value="sands">Пески Марса</option>
+        <option value="terminal">Талцетл</option>
+        <option value="sands">Пески Соацеры</option>
       </select>
     </div>
     <div class="auth-card">
-      <div class="brand auth-brand">tuma</div>
+      <div class="brand auth-brand">ТУМА</div>
+      <figure class="auth-epigraph">
+        <blockquote>«Стань тенью для зла, бедный сын Тумы, и кровавый глаз Сына Неба напрасно пронзит твою тень»</blockquote>
+        <figcaption>А. Н. Толстой. Аэлита. Первый рассказ Аэлиты</figcaption>
+      </figure>
       <h1>Вход в мессенджер</h1>
       <p class="muted">Комнаты, личные диалоги и история сообщений</p>
       <div class="auth-tabs" role="tablist" aria-label="Авторизация">
@@ -981,12 +1020,8 @@
       <form id="auth-form">
         <label class="field">Логин
           <input id="auth-login" name="login" type="text" required minlength="3" maxlength="32" autocomplete="username"
-            placeholder="login">
-        </label>
-        <label id="display-field" class="field" hidden>Позывной
-          <input id="auth-display" name="display_name" type="text" maxlength="64" autocomplete="nickname"
-            placeholder="Вымышленный псевдоним (без ФИО)">
-          <small class="hint">Вымышленный псевдоним (без ФИО)</small>
+            placeholder="Ваш никнейм. Не используйте ФИО, email или телефон." title="Ваш никнейм. Не используйте ФИО, email или телефон.">
+          <small class="hint">Не используйте ФИО, email или телефон.</small>
         </label>
         <label id="invite-field" class="field" hidden>Код приглашения
           <input id="auth-invite" name="invite_code" type="text" maxlength="128" autocomplete="off"
@@ -1005,7 +1040,7 @@
   <div id="app" class="app" hidden>
     <aside id="sidebar" class="sidebar" aria-label="Списки чатов">
       <div class="brand-row">
-        <div class="brand">tuma</div>
+        <div class="brand">ТУМА</div>
         <div class="brand-actions">
           <button id="close-sidebar" class="close-button mobile-only" type="button"
             aria-label="Закрыть списки">×</button>
@@ -1015,16 +1050,15 @@
               <option value="aelita">Аэлита</option>
               <option value="los">Лось</option>
               <option value="gusev">Гусев</option>
-              <option value="terminal">Пульт</option>
-              <option value="sands">Пески Марса</option>
+              <option value="terminal">Талцетл</option>
+              <option value="sands">Пески Соацеры</option>
             </select>
           </label>
           <button id="logout-btn" class="logout-button" type="button">Выйти</button>
         </div>
       </div>
       <div class="user-card">
-        <strong id="user-display">Пользователь</strong>
-        <span id="user-login"></span>
+        <strong id="user-login">Пользователь</strong>
       </div>
       <button id="invite-btn" class="secondary-button" type="button" hidden>Пригласить</button>
 
@@ -1098,10 +1132,10 @@
       const $ = (id) => document.getElementById(id);
       const el = {
         authScreen: $('auth-screen'), authForm: $('auth-form'), authLogin: $('auth-login'),
-        authPassword: $('auth-password'), authDisplay: $('auth-display'), displayField: $('display-field'),
+        authPassword: $('auth-password'),
         authInvite: $('auth-invite'), inviteField: $('invite-field'),
         authSubmit: $('auth-submit'), authError: $('auth-error'), loginTab: $('login-tab'),
-        registerTab: $('register-tab'), app: $('app'), userDisplay: $('user-display'),
+        registerTab: $('register-tab'), app: $('app'),
         userLogin: $('user-login'), logoutBtn: $('logout-btn'), inviteBtn: $('invite-btn'), roomsList: $('rooms-list'),
         dialogsList: $('dialogs-list'), roomForm: $('room-form'), roomName: $('room-name'),
         newRoomBtn: $('new-room-btn'), cancelRoomBtn: $('cancel-room-btn'), dmForm: $('dm-form'),
@@ -1128,7 +1162,7 @@
         messages: new Map(),
         hasMore: new Map(),
         online: new Map(),
-        userNames: new Map(),
+        userLogins: new Map(),
         historyRequests: new Map(),
         olderPending: new Set()
       };
@@ -1190,15 +1224,13 @@
       function updateUserUI() {
         const user = state.user;
         if (!user) {
-          el.userDisplay.textContent = 'Пользователь';
-          el.userLogin.textContent = '';
+          el.userLogin.textContent = 'Пользователь';
           el.inviteBtn.hidden = true;
           return;
         }
-        const name = user.display_name || user.login;
-        state.userNames.set(Number(user.id), name);
-        el.userDisplay.textContent = name;
-        el.userLogin.textContent = `@${user.login} · ID #${user.id}`;
+        const login = user.login;
+        state.userLogins.set(Number(user.id), login);
+        el.userLogin.textContent = `@${login} · ID #${user.id}`;
         el.inviteBtn.hidden = Number(user.id) !== 1;
       }
 
@@ -1219,9 +1251,7 @@
       function setAuthMode(mode) {
         state.authMode = mode;
         const register = mode === 'register';
-        el.displayField.hidden = !register;
         el.inviteField.hidden = !register;
-        el.authDisplay.required = register;
         el.authPassword.autocomplete = register ? 'new-password' : 'current-password';
         el.authSubmit.textContent = register ? 'Создать аккаунт' : 'Войти';
         el.loginTab.classList.toggle('active', !register);
@@ -1262,7 +1292,7 @@
         state.messages.clear();
         state.hasMore.clear();
         state.online.clear();
-        state.userNames.clear();
+        state.userLogins.clear();
         state.historyRequests.clear();
         state.olderPending.clear();
         removeToken();
@@ -1300,7 +1330,7 @@
           try {data = JSON.parse(event.data);} catch (_) {return;}
           switch (data.type) {
             case 'hello':
-              state.user = {id: Number(data.user_id), login: data.login, display_name: data.display};
+              state.user = {id: Number(data.user_id), login: data.login};
               updateUserUI();
               loadLists();
               if (state.currentTarget) subscribe(state.currentTarget);
@@ -1394,9 +1424,8 @@
         });
         if (!state.dialogs.length) addListEmpty(el.dialogsList, 'Диалогов пока нет');
         state.dialogs.forEach((dialog) => {
-          const name = dialog.partner_display || dialog.partner_login || `Пользователь #${dialog.partner_id}`;
-          const login = dialog.partner_login ? `@${dialog.partner_login} · ` : '';
-          addListItem(el.dialogsList, dialogTarget(dialog.partner_id), name, `${login}ID #${dialog.partner_id}`);
+          const name = dialog.partner_login ? `@${dialog.partner_login}` : `Пользователь #${dialog.partner_id}`;
+          addListItem(el.dialogsList, dialogTarget(dialog.partner_id), name, `ID #${dialog.partner_id}`);
         });
       }
 
@@ -1416,18 +1445,18 @@
         }
         const partner = dialogPartner(target);
         const dialog = findDialog(target);
-        const name = dialog ? (dialog.partner_display || dialog.partner_login) : state.userNames.get(partner);
-        el.chatTitle.textContent = name ? `Диалог с ${name}` : `Диалог #${partner}`;
+        const login = dialog ? dialog.partner_login : state.userLogins.get(partner);
+        el.chatTitle.textContent = login ? `Диалог с @${login}` : `Диалог #${partner}`;
         el.chatSubtitle.textContent = `Личный диалог · ID #${partner}`;
       }
 
       function userLabel(id) {
         const numeric = Number(id);
         if (state.user && numeric === Number(state.user.id)) {
-          return `Вы · ${state.user.display_name || state.user.login}`;
+          return `Вы · @${state.user.login}`;
         }
-        const name = state.userNames.get(numeric);
-        return name ? `${name} (#${numeric})` : `Пользователь #${numeric}`;
+        const login = state.userLogins.get(numeric);
+        return login ? `@${login} (#${numeric})` : `Пользователь #${numeric}`;
       }
 
       function renderOnline() {
@@ -1463,7 +1492,8 @@
         const author = document.createElement('span');
         author.className = 'message-author';
         const fromId = Number(message.from_id);
-        author.textContent = own ? 'Вы' : (message.from_display || state.userNames.get(fromId) || `ID #${fromId}`);
+        const login = message.from_login || state.userLogins.get(fromId);
+        author.textContent = own ? 'Вы' : (login ? `@${login}` : `ID #${fromId}`);
         const time = document.createElement('time');
         time.className = 'message-time';
         const date = new Date(message.time || '');
@@ -1527,7 +1557,7 @@
           if (!message || message.id === undefined || message.id === null) return;
           const id = Number(message.id);
           byId.set(id, message);
-          if (message.from_display) state.userNames.set(Number(message.from_id), message.from_display);
+          if (message.from_login) state.userLogins.set(Number(message.from_id), message.from_login);
         });
         state.messages.set(target, Array.from(byId.values()).sort((a, b) => Number(a.id) - Number(b.id)));
       }
@@ -1636,7 +1666,7 @@
           state.rooms = Array.isArray(rooms) ? rooms : [];
           state.dialogs = Array.isArray(dialogs) ? dialogs : [];
           state.dialogs.forEach((dialog) => {
-            state.userNames.set(Number(dialog.partner_id), dialog.partner_display || dialog.partner_login);
+            state.userLogins.set(Number(dialog.partner_id), dialog.partner_login);
           });
           renderLists();
           renderChatHeader();
@@ -1704,7 +1734,6 @@
         const register = state.authMode === 'register';
         const body = {login: el.authLogin.value.trim(), password: el.authPassword.value};
         if (register) {
-          body.display_name = el.authDisplay.value.trim();
           body.invite_code = el.authInvite.value.trim();
         }
         el.authSubmit.disabled = true;
