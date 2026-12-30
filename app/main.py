@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket
@@ -8,15 +9,18 @@ from app.api.dialogs import router as dialogs_router
 from app.api.health import router as health_router
 from app.api.invites import router as invites_router
 from app.api.rooms import router as rooms_router
-from app.db import engine, init_db
+from app.db import engine
+from app.migrate import upgrade_database
 from app.ws import handle
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await init_db()
-    yield
-    await engine.dispose()
+    await asyncio.to_thread(upgrade_database)
+    try:
+        yield
+    finally:
+        await engine.dispose()
 
 
 def create_app() -> FastAPI:

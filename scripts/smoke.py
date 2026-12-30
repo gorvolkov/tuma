@@ -381,6 +381,17 @@ async def run_checks(base_url):
             with suppress(Exception):
                 await ws.close()
 
+    for path, body in (
+        ("/auth/register", {"login": "x", "password": "x"}),
+        ("/auth/login", {"login": "missing", "password": "wrong"}),
+    ):
+        status = None
+        for _attempt in range(10):
+            status, _payload = api(base_url, "POST", path, body)
+            if status == 429:
+                break
+        require(status == 429, f"Rate limit did not return HTTP 429 for {path}")
+
 
 def main():
     with tempfile.TemporaryDirectory(prefix="tuma-smoke-") as temporary_directory:
@@ -437,7 +448,10 @@ def main():
                     except subprocess.TimeoutExpired:
                         process.kill()
                         process.wait()
-        print("Smoke test: OK (invites, auth, rooms, WebSocket, DM, history)")
+        print(
+            "Smoke test: OK (migrations, invites, auth, rate limits, rooms, "
+            "WebSocket, DM, history)"
+        )
 
 
 if __name__ == "__main__":

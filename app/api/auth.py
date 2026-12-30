@@ -18,6 +18,7 @@ from app.auth import (
 from app.config import settings
 from app.db import get_db
 from app.models import Invite, User
+from app.rate_limit import limit_auth_requests
 
 router = APIRouter()
 security = HTTPBearer(auto_error=False)
@@ -78,7 +79,11 @@ async def get_current_user(
 
 
 @router.post("/register", response_model=AuthResponse)
-async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
+async def register(
+    body: RegisterRequest,
+    _: None = Depends(limit_auth_requests),
+    db: AsyncSession = Depends(get_db),
+) -> AuthResponse:
     login = body.login.strip()
     if not LOGIN_RE.match(login):
         raise HTTPException(status_code=400, detail="Логин: 3–32 символа, буквы, цифры, _ . -")
@@ -133,7 +138,11 @@ async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/login", response_model=AuthResponse)
-async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
+async def login(
+    body: LoginRequest,
+    _: None = Depends(limit_auth_requests),
+    db: AsyncSession = Depends(get_db),
+) -> AuthResponse:
     user = await db.scalar(select(User).where(User.login == body.login.strip()))
     if user is None or not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Неверный логин или пароль")
@@ -142,5 +151,5 @@ async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/me", response_model=UserDto)
-async def me(user: User = Depends(get_current_user)):
+async def me(user: User = Depends(get_current_user)) -> UserDto:
     return UserDto.model_validate(user)
