@@ -5,6 +5,12 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.0.0/),
 а версии следуют [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [Unreleased]
+
+### Fixed
+
+- Исправлена адаптивность интерфейса для iOS Safari: начальный масштаб, горизонтальное переполнение, размер полей ввода и высота с динамической адресной строкой.
+
 ## [v0.2.0] - 2026-12-30
 
 ### Changed

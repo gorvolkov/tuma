@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Тума — мессенджер</title>
   <script>
     (() => {
@@ -179,6 +179,8 @@
     html,
     body {
       height: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
     }
 
     body {
@@ -306,6 +308,8 @@
     }
 
     .auth-epigraph {
+      max-width: 100%;
+      min-width: 0;
       margin: 0 0 22px;
       padding: 0;
       border: none;
@@ -313,19 +317,23 @@
       color: var(--muted);
       font: 12px/1.6 "Courier New", "JetBrains Mono", monospace;
       letter-spacing: .15px;
-      overflow-wrap: break-word;
+      overflow-wrap: anywhere;
     }
 
     .auth-epigraph blockquote {
+      max-width: 100%;
+      min-width: 0;
       margin: 0;
       text-align: justify;
       hyphens: auto;
     }
 
     .auth-epigraph figcaption {
+      max-width: 100%;
       margin-top: 8px;
       font-size: 12px;
       text-align: right;
+      overflow-wrap: anywhere;
       opacity: .85;
     }
 
@@ -745,6 +753,8 @@
 
     .composer textarea {
       flex: 1;
+      min-width: 0;
+      max-width: 100%;
       min-height: 45px;
       max-height: 140px;
       resize: vertical;
@@ -857,6 +867,11 @@
     }
 
     @media (max-width: 760px) {
+      input,
+      textarea {
+        font-size: 16px;
+      }
+
       .app {
         grid-template-columns: minmax(0, 1fr);
       }
@@ -1009,11 +1024,11 @@
     <div class="auth-card">
       <div class="brand auth-brand">ТУМА</div>
       <figure class="auth-epigraph">
-        <blockquote>Стань тенью для&nbsp;зла, бедный сын Тумы, <br>и&nbsp;кровавый глаз Сына&nbsp;Неба напрасно
+        <blockquote>Стань тенью для зла, бедный сын Тумы, <br>и кровавый глаз Сына Неба напрасно
           пронзит
-          твою&nbsp;тень
+          твою тень
         </blockquote>
-        <figcaption>А.&nbsp;Н. Толстой. Аэлита</figcaption>
+        <figcaption>А. Н. Толстой. Аэлита</figcaption>
       </figure>
       <h1>Вход в мессенджер</h1>
       <p class="muted">Комнаты, личные диалоги и история сообщений</p>
