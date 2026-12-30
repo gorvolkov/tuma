@@ -867,6 +867,180 @@
       color: var(--text);
     }
 
+    .reply-banner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      max-width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--accent-2);
+      border-radius: 8px;
+      background: var(--panel-2);
+    }
+
+    .reply-banner-content {
+      min-width: 0;
+      display: grid;
+      flex: 1;
+    }
+
+    .reply-banner strong,
+    .reply-banner span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .reply-banner strong {
+      color: var(--accent-2);
+      font-size: 12px;
+    }
+
+    .reply-banner span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .reply-banner button {
+      flex: none;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--panel);
+      color: var(--text);
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .typing-status {
+      min-width: 0;
+      max-width: 100%;
+      padding: 5px 20px 0;
+      color: var(--muted);
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .message-reply-quote {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      display: grid;
+      gap: 2px;
+      margin: 4px 0 6px;
+      padding: 5px 8px;
+      border: 0;
+      border-left: 2px solid var(--accent-2);
+      border-radius: 4px;
+      background: var(--panel);
+      color: var(--text);
+      text-align: left;
+    }
+
+    button.message-reply-quote {
+      cursor: pointer;
+    }
+
+    button.message-reply-quote:hover {
+      background: var(--panel-3);
+    }
+
+    .message-reply-quote.deleted {
+      opacity: .72;
+    }
+
+    .reply-quote-author {
+      color: var(--accent-2);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .reply-quote-text {
+      max-width: 100%;
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 12px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .message-reactions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      max-width: 100%;
+      margin-top: 6px;
+    }
+
+    .reaction-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 28px;
+      padding: 2px 7px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--panel);
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    .reaction-pill.mine {
+      border-color: var(--accent-2);
+      background: var(--active-bg);
+      color: var(--accent-2);
+    }
+
+    .reaction-pill:hover {
+      border-color: var(--accent);
+    }
+
+    .reaction-count {
+      font-size: 11px;
+    }
+
+    .message.highlight {
+      animation: message-highlight 1s ease;
+    }
+
+    @keyframes message-highlight {
+      0%, 100% { box-shadow: 0 0 0 0 transparent; }
+      35% { box-shadow: 0 0 0 3px var(--accent-2); background: var(--active-bg); }
+    }
+
+    .context-reactions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 2px 2px 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 5px;
+    }
+
+    .context-menu .context-reaction {
+      flex: 0 0 40px;
+      width: 40px;
+      height: 40px;
+      min-height: 40px;
+      padding: 0;
+      text-align: center;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 20px;
+    }
+
+    .context-reaction:hover,
+    .context-reaction:focus-visible {
+      border-color: var(--accent-2);
+      background: var(--panel-3);
+      outline: none;
+    }
+
     .message-text {
       white-space: pre-wrap;
     }
@@ -1243,8 +1417,30 @@
         max-width: 88%;
       }
 
-      .edit-banner button {
+      .edit-banner button,
+      .reply-banner button {
         min-height: 44px;
+      }
+
+      .reply-banner button {
+        width: 44px;
+        height: 44px;
+      }
+
+      .context-menu .context-reaction {
+        flex-basis: 44px;
+        width: 44px;
+        height: 44px;
+        min-height: 44px;
+      }
+
+      .reaction-pill {
+        min-height: 36px;
+      }
+
+      .typing-status {
+        padding-right: 12px;
+        padding-left: 12px;
       }
 
       .modal-overlay {
@@ -1452,8 +1648,16 @@
           aria-label="Открыть онлайн-список">Онлайн</button>
       </header>
       <div id="messages" class="messages" aria-live="polite"></div>
+      <div id="typing-status" class="typing-status" role="status" hidden></div>
       <form id="composer" class="composer">
         <div class="composer-fields">
+          <div id="reply-banner" class="reply-banner" hidden>
+            <div class="reply-banner-content">
+              <strong id="reply-author"></strong>
+              <span id="reply-preview"></span>
+            </div>
+            <button id="cancel-reply-btn" type="button" aria-label="Отменить ответ">×</button>
+          </div>
           <div id="edit-banner" class="edit-banner" hidden>
             <span>Редактирование</span>
             <button id="cancel-edit-btn" type="button">Отмена</button>
@@ -1503,6 +1707,7 @@
       const TOKEN_KEY = 'tuma_token';
       const THEME_KEY = 'tuma_theme';
       const THEMES = ['aelita', 'terminal', 'sands', 'los', 'gusev'];
+      const QUICK_REACTIONS = ['🖤', '❤️', '✨', '🔥', '🌙', '⚡'];
       const $ = (id) => document.getElementById(id);
       const el = {
         authScreen: $('auth-screen'), authForm: $('auth-form'), authLogin: $('auth-login'),
@@ -1518,6 +1723,8 @@
         closeOnlineBtn: $('close-online-btn'), chatTitle: $('chat-title'), chatSubtitle: $('chat-subtitle'),
         connectionStatus: $('connection-status'), messages: $('messages'), composer: $('composer'),
         messageInput: $('message-input'), sendBtn: $('send-btn'), editBanner: $('edit-banner'),
+        replyBanner: $('reply-banner'), replyAuthor: $('reply-author'), replyPreview: $('reply-preview'),
+        cancelReplyBtn: $('cancel-reply-btn'), typingStatus: $('typing-status'),
         cancelEditBtn: $('cancel-edit-btn'), onlineCount: $('online-count'),
         onlineList: $('online-list'), drawerOverlay: $('drawer-overlay'), toast: $('toast'),
         contextMenu: $('context-menu'), confirmModal: $('confirm-modal'),
@@ -1545,12 +1752,17 @@
         historyRequests: new Map(),
         olderPending: new Set(),
         editing: null,
-        editSaving: false
+        editSaving: false,
+        replying: null,
+        typing: new Map(),
+        revealRequest: null
       };
       let toastTimer = null;
       let modalAction = null;
       let modalReturnFocus = null;
       let contextTrigger = null;
+      let lastTypingAt = 0;
+      let lastTypingTarget = null;
 
       function applyTheme(theme, persist = true) {
         const selected = THEMES.includes(theme) ? theme : 'aelita';
@@ -1605,11 +1817,32 @@
         return Boolean(selection && !selection.isCollapsed && node.contains(selection.anchorNode));
       }
 
-      function openContextMenu(trigger, items, event) {
+      function openContextMenu(trigger, items, event, reactions = [], onReaction = null) {
         if (!items.length) return;
         closeContextMenu();
         contextTrigger = trigger;
         el.contextMenu.replaceChildren();
+        if (reactions.length && onReaction) {
+          const row = document.createElement('div');
+          row.className = 'context-reactions';
+          row.setAttribute('role', 'group');
+          row.setAttribute('aria-label', 'Быстрые реакции');
+          reactions.forEach((emoji) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'context-reaction';
+            button.textContent = emoji;
+            button.setAttribute('role', 'menuitem');
+            button.setAttribute('aria-label', `Реакция ${emoji}`);
+            button.addEventListener('click', (clickEvent) => {
+              clickEvent.stopPropagation();
+              closeContextMenu();
+              onReaction(emoji);
+            });
+            row.appendChild(button);
+          });
+          el.contextMenu.appendChild(row);
+        }
         items.forEach((item) => {
           const button = document.createElement('button');
           button.type = 'button';
@@ -1696,12 +1929,20 @@
 
       function updateComposer() {
         const editing = Boolean(state.editing);
+        const replying = Boolean(state.replying);
         el.editBanner.hidden = !editing;
+        el.replyBanner.hidden = !replying;
+        if (replying) {
+          el.replyAuthor.textContent = state.replying.author;
+          el.replyPreview.textContent = state.replying.text;
+        }
         el.sendBtn.textContent = editing ? 'Сохранить' : 'Отправить';
         el.sendBtn.disabled = !state.currentTarget || !isOpen() || state.editSaving;
         el.cancelEditBtn.disabled = state.editSaving;
         el.messageInput.disabled = !state.currentTarget;
-        el.messageInput.placeholder = editing ? 'Новый текст сообщения…' : 'Сообщение…';
+        el.messageInput.placeholder = editing
+          ? 'Новый текст сообщения…'
+          : (replying ? 'Ответить…' : 'Сообщение…');
       }
 
       function updateUserUI() {
@@ -1764,6 +2005,9 @@
         closeContextMenu();
         state.editing = null;
         state.editSaving = false;
+        state.replying = null;
+        state.revealRequest = null;
+        clearTypingState();
         state.manuallyClosed = true;
         clearTimeout(state.reconnectTimer);
         state.reconnectTimer = null;
@@ -1828,6 +2072,8 @@
             case 'chat': handleChat(data); break;
             case 'message_updated': handleMessageUpdated(data); break;
             case 'message_deleted': handleMessageDeleted(data); break;
+            case 'reaction_updated': handleReactionUpdated(data); break;
+            case 'typing': handleTyping(data); break;
             case 'room_updated': handleRoomUpdated(data); break;
             case 'room_deleted': handleRoomDeleted(data); break;
             case 'user_deleted': handleUserDeleted(data); break;
@@ -1856,6 +2102,8 @@
           state.historyRequests.clear();
           state.olderPending.clear();
           state.online.clear();
+          state.revealRequest = null;
+          clearTypingState();
           setConnection('offline');
           if (event.code === 4001) {
             clearSession('Сессия истекла. Войдите снова.');
@@ -2013,30 +2261,43 @@
         });
       }
 
+      function isOwnMessage(message) {
+        return Boolean(state.user && message.from_id !== null && message.from_id !== undefined
+          && message.from_login !== 'Тень Тумы'
+          && Number(message.from_id) === Number(state.user.id));
+      }
+
+      function replyAuthorLabel(reply) {
+        if (!reply) return '';
+        if (reply.deleted || reply.from_login === 'Тень Тумы') return reply.from_login || 'Тень Тумы';
+        if (state.user && Number(reply.from_id) === Number(state.user.id)) return 'Вы';
+        return reply.from_login ? `@${reply.from_login}` : `ID #${reply.from_id}`;
+      }
+
       function messageNode(message) {
         const deleted = message.from_id === null || message.from_id === undefined
           || message.from_login === 'Тень Тумы';
-        const own = !deleted && state.user && Number(message.from_id) === Number(state.user.id);
+        const own = isOwnMessage(message);
+        const target = state.currentTarget;
         const node = document.createElement('article');
         node.className = `message ${own ? 'own' : 'other'}`;
-        if (own) {
-          node.classList.add('context-trigger');
-          node.dataset.contextTrigger = 'message';
-          node.tabIndex = 0;
-          node.setAttribute('role', 'button');
-          node.setAttribute('aria-label', 'Своё сообщение. Открыть меню');
-          node.setAttribute('aria-haspopup', 'menu');
-          node.addEventListener('click', (event) => {
-            if (selectionInside(node)) return;
-            event.stopPropagation();
-            openMessageMenu(message, node, event);
-          });
-          node.addEventListener('keydown', (event) => {
-            if (event.target !== node || !['Enter', ' '].includes(event.key)) return;
-            event.preventDefault();
-            openMessageMenu(message, node, event);
-          });
-        }
+        node.dataset.messageId = String(message.id);
+        node.classList.add('context-trigger');
+        node.dataset.contextTrigger = 'message';
+        node.tabIndex = 0;
+        node.setAttribute('role', 'button');
+        node.setAttribute('aria-label', own ? 'Своё сообщение. Открыть меню' : 'Сообщение. Открыть меню');
+        node.setAttribute('aria-haspopup', 'menu');
+        node.addEventListener('click', (event) => {
+          if (selectionInside(node)) return;
+          event.stopPropagation();
+          openMessageMenu(message, node, event);
+        });
+        node.addEventListener('keydown', (event) => {
+          if (event.target !== node || !['Enter', ' '].includes(event.key)) return;
+          event.preventDefault();
+          openMessageMenu(message, node, event);
+        });
         const head = document.createElement('div');
         head.className = 'message-head';
         const author = document.createElement('span');
@@ -2057,17 +2318,70 @@
           edited.textContent = '(изм.)';
           head.appendChild(edited);
         }
-        if (own) {
-          const hint = document.createElement('span');
-          hint.className = 'message-menu-hint';
-          hint.setAttribute('aria-hidden', 'true');
-          hint.textContent = '⋯';
-          head.appendChild(hint);
+        const hint = document.createElement('span');
+        hint.className = 'message-menu-hint';
+        hint.setAttribute('aria-hidden', 'true');
+        hint.textContent = '⋯';
+        head.appendChild(hint);
+
+        let quote = null;
+        if (message.reply) {
+          const replyDeleted = Boolean(message.reply.deleted);
+          quote = document.createElement(replyDeleted ? 'div' : 'button');
+          quote.className = `message-reply-quote${replyDeleted ? ' deleted' : ''}`;
+          if (!replyDeleted) {
+            quote.type = 'button';
+            quote.addEventListener('click', (event) => {
+              event.stopPropagation();
+              revealMessage(message.reply_to_id || message.reply.id, target);
+            });
+          }
+          const quoteAuthor = document.createElement('span');
+          quoteAuthor.className = 'reply-quote-author';
+          quoteAuthor.textContent = replyAuthorLabel(message.reply);
+          const quoteText = document.createElement('span');
+          quoteText.className = 'reply-quote-text';
+          quoteText.textContent = replyDeleted
+            ? 'Исходное сообщение удалено'
+            : (message.reply.text || '');
+          if (replyDeleted && message.reply.text) quote.title = message.reply.text;
+          quote.append(quoteAuthor, quoteText);
         }
+
         const text = document.createElement('div');
         text.className = 'message-text';
         text.textContent = message.text || '';
-        node.append(head, text);
+        node.append(head);
+        if (quote) node.appendChild(quote);
+        node.appendChild(text);
+
+        const reactions = Array.isArray(message.reactions) ? message.reactions : [];
+        if (reactions.length) {
+          const reactionList = document.createElement('div');
+          reactionList.className = 'message-reactions';
+          const currentUserId = state.user ? Number(state.user.id) : null;
+          reactions.forEach((reaction) => {
+            const userIds = (reaction.user_ids || []).map(Number);
+            const mine = currentUserId !== null && userIds.includes(currentUserId);
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = `reaction-pill${mine ? ' mine' : ''}`;
+            pill.setAttribute('aria-pressed', String(mine));
+            pill.setAttribute('aria-label', `Реакция ${reaction.emoji}, ${reaction.count || userIds.length}`);
+            const emoji = document.createElement('span');
+            emoji.textContent = reaction.emoji;
+            const count = document.createElement('span');
+            count.className = 'reaction-count';
+            count.textContent = String(reaction.count || userIds.length);
+            pill.append(emoji, count);
+            pill.addEventListener('click', (event) => {
+              event.stopPropagation();
+              toggleReaction(message.id, reaction.emoji, target);
+            });
+            reactionList.appendChild(pill);
+          });
+          node.appendChild(reactionList);
+        }
         return node;
       }
 
@@ -2096,6 +2410,28 @@
         else el.messages.scrollTop = oldTop;
       }
 
+      function revealMessage(messageId, target) {
+        if (!target || target !== state.currentTarget) return;
+        const id = Number(messageId);
+        const node = el.messages.querySelector(`[data-message-id="${id}"]`);
+        if (node) {
+          state.revealRequest = null;
+          node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          node.classList.remove('highlight');
+          void node.offsetWidth;
+          node.classList.add('highlight');
+          setTimeout(() => node.classList.remove('highlight'), 1000);
+          return;
+        }
+        if (state.hasMore.get(target) && !state.olderPending.has(target)) {
+          state.revealRequest = { target, id };
+          loadOlder();
+          return;
+        }
+        state.revealRequest = null;
+        showToast('Исходное сообщение не загружено');
+      }
+
       function queueHistory(target, mode) {
         const request = { mode };
         if (mode === 'initial') {
@@ -2119,6 +2455,7 @@
         messages.forEach((message) => {
           if (!message || message.id === undefined || message.id === null) return;
           const id = Number(message.id);
+          if (!Array.isArray(message.reactions)) message.reactions = [];
           byId.set(id, message);
           if (message.from_login && message.from_id !== null && message.from_id !== undefined
             && message.from_login !== 'Тень Тумы') {
@@ -2147,11 +2484,75 @@
         }
         state.hasMore.set(target, Boolean(data.has_more));
         state.olderPending.delete(target);
-        if (target === state.currentTarget) renderMessages(request.mode === 'older' ? 'older' : 'bottom');
+        if (target === state.currentTarget) {
+          renderMessages(request.mode === 'older' ? 'older' : 'bottom');
+          if (state.revealRequest && state.revealRequest.target === target) {
+            revealMessage(state.revealRequest.id, target);
+          }
+        }
+      }
+
+      function clearTypingState() {
+        state.typing.forEach((users) => users.forEach((entry) => clearTimeout(entry.timer)));
+        state.typing.clear();
+        renderTyping();
+      }
+
+      function clearTyping(target, userId) {
+        const users = state.typing.get(target);
+        if (!users) return;
+        const id = Number(userId);
+        const entry = users.get(id);
+        if (entry) clearTimeout(entry.timer);
+        users.delete(id);
+        if (!users.size) state.typing.delete(target);
+        if (target === state.currentTarget) renderTyping();
+      }
+
+      function handleTyping(data) {
+        const target = data.target;
+        const userId = Number(data.user_id);
+        if (!target || !Number.isInteger(userId) || userId <= 0) return;
+        if (state.user && userId === Number(state.user.id)) return;
+        let users = state.typing.get(target);
+        if (!users) {
+          users = new Map();
+          state.typing.set(target, users);
+        }
+        const previous = users.get(userId);
+        if (previous) clearTimeout(previous.timer);
+        const entry = {
+          login: data.login || state.userLogins.get(userId) || `ID #${userId}`,
+          timer: null
+        };
+        entry.timer = setTimeout(() => {
+          const current = state.typing.get(target);
+          if (!current || current.get(userId) !== entry) return;
+          current.delete(userId);
+          if (!current.size) state.typing.delete(target);
+          if (target === state.currentTarget) renderTyping();
+        }, 4000);
+        users.set(userId, entry);
+        if (target === state.currentTarget) renderTyping();
+      }
+
+      function renderTyping() {
+        const users = state.currentTarget ? state.typing.get(state.currentTarget) : null;
+        const names = users
+          ? Array.from(users.values()).map((entry) => entry.login).filter(Boolean)
+          : [];
+        el.typingStatus.hidden = !names.length;
+        if (!names.length) {
+          el.typingStatus.textContent = '';
+          return;
+        }
+        const suffix = names.length > 2 ? ` и ещё ${names.length - 2}` : '';
+        el.typingStatus.textContent = `${names.slice(0, 2).join(', ')}${suffix} ${names.length === 1 ? 'печатает...' : 'печатают...'}`;
       }
 
       function handleChat(data) {
         if (!data.target || data.id === undefined || data.id === null) return;
+        clearTyping(data.target, data.from_id);
         mergeMessages(data.target, [data]);
         if (data.target === state.currentTarget) renderMessages('bottom');
         if (data.target.startsWith('dm:') && !findDialog(data.target)) loadLists();
@@ -2160,10 +2561,8 @@
       function handleMessageUpdated(data) {
         const target = data.target;
         const messages = state.messages.get(target) || [];
-        let found = false;
         state.messages.set(target, messages.map((message) => {
           if (Number(message.id) !== Number(data.message_id)) return message;
-          found = true;
           return {
             ...message,
             text: data.text,
@@ -2171,7 +2570,18 @@
             is_edited: Boolean(data.is_edited)
           };
         }));
-        if (!found) return;
+        state.messages.forEach((cachedMessages, targetKey) => {
+          state.messages.set(targetKey, cachedMessages.map((message) => {
+            if (Number(message.reply_to_id) !== Number(data.message_id)
+              || !message.reply || message.reply.deleted) return message;
+            return { ...message, reply: { ...message.reply, text: data.text } };
+          }));
+        });
+        if (state.replying && state.replying.target === target
+          && Number(state.replying.id) === Number(data.message_id)) {
+          state.replying = { ...state.replying, text: data.text };
+          updateComposer();
+        }
         if (state.editing && state.editing.target === target
           && Number(state.editing.id) === Number(data.message_id)) {
           state.editing = null;
@@ -2183,19 +2593,50 @@
 
       function handleMessageDeleted(data) {
         const target = data.target;
+        const deletedId = Number(data.message_id);
         const messages = state.messages.get(target) || [];
         state.messages.set(
           target,
-          messages.filter((message) => Number(message.id) !== Number(data.message_id))
+          messages
+            .filter((message) => Number(message.id) !== deletedId)
+            .map((message) => {
+              if (Number(message.reply_to_id) !== deletedId) return message;
+              const reply = message.reply || {};
+              return {
+                ...message,
+                reply_to_id: null,
+                reply_deleted: true,
+                reply: {
+                  ...reply,
+                  from_login: reply.from_login || 'Тень Тумы',
+                  text: reply.text || '',
+                  deleted: true
+                }
+              };
+            })
         );
         if (state.editing && state.editing.target === target
-          && Number(state.editing.id) === Number(data.message_id)) {
+          && Number(state.editing.id) === deletedId) {
           state.editing = null;
           el.messageInput.value = '';
           updateComposer();
         }
+        if (state.replying && state.replying.target === target
+          && Number(state.replying.id) === deletedId) cancelReply();
         if (target === state.currentTarget) renderMessages('keep');
         if (target && target.startsWith('dm:')) loadLists();
+      }
+
+      function handleReactionUpdated(data) {
+        const target = data.target;
+        const messages = state.messages.get(target) || [];
+        let found = false;
+        state.messages.set(target, messages.map((message) => {
+          if (Number(message.id) !== Number(data.message_id)) return message;
+          found = true;
+          return { ...message, reactions: data.reactions || [] };
+        }));
+        if (found && target === state.currentTarget) renderMessages('keep');
       }
 
       function handleRoomUpdated(data) {
@@ -2219,6 +2660,9 @@
         state.online.delete(target);
         state.historyRequests.delete(target);
         state.olderPending.delete(target);
+        state.revealRequest = null;
+        clearTypingState();
+        if (state.replying && state.replying.target === target) cancelReply();
         if (state.editing && state.editing.target === target) {
           state.editing = null;
           el.messageInput.value = '';
@@ -2241,11 +2685,23 @@
         const userId = Number(data.user_id);
         state.userLogins.delete(userId);
         state.messages.forEach((messages, target) => {
-          state.messages.set(target, messages.map((message) => (
-            Number(message.from_id) === userId
+          state.messages.set(target, messages.map((message) => {
+            let updated = Number(message.from_id) === userId
               ? { ...message, from_id: null, from_login: 'Тень Тумы' }
-              : message
-          )));
+              : message;
+            if (updated.reply && Number(updated.reply.from_id) === userId) {
+              updated = {
+                ...updated,
+                reply: { ...updated.reply, from_id: null, from_login: 'Тень Тумы' }
+              };
+            }
+            if (!Array.isArray(updated.reactions)) return updated;
+            const reactions = updated.reactions.map((reaction) => {
+              const userIds = (reaction.user_ids || []).filter((id) => Number(id) !== userId);
+              return { ...reaction, user_ids: userIds, count: userIds.length };
+            }).filter((reaction) => reaction.count > 0);
+            return { ...updated, reactions };
+          }));
         });
         state.online.forEach((ids, target) => {
           state.online.set(target, ids.filter((id) => Number(id) !== userId));
@@ -2256,6 +2712,7 @@
         state.dialogs.forEach((dialog) => {
           if (Number(dialog.partner_id) === userId) dialog.partner_login = 'Тень Тумы';
         });
+        Array.from(state.typing.keys()).forEach((target) => clearTyping(target, userId));
         renderLists();
         renderChatHeader();
         renderOnline();
@@ -2265,15 +2722,50 @@
       function openMessageMenu(message, trigger, event) {
         const target = state.currentTarget;
         if (!target) return;
-        openContextMenu(trigger, [
-          { label: 'Редактировать', action: () => startEdit(message) },
-          { label: 'Удалить', danger: true, action: () => deleteMessage(message.id, target) }
-        ], event);
+        const items = [
+          { label: 'Ответить', action: () => startReply(message) }
+        ];
+        if (isOwnMessage(message)) {
+          items.push(
+            { label: 'Редактировать', action: () => startEdit(message) },
+            { label: 'Удалить', danger: true, action: () => deleteMessage(message.id, target) }
+          );
+        }
+        openContextMenu(
+          trigger,
+          items,
+          event,
+          QUICK_REACTIONS,
+          (emoji) => toggleReaction(message.id, emoji, target)
+        );
+      }
+
+      function startReply(message) {
+        const target = state.currentTarget;
+        if (!target || state.editSaving) return;
+        if (state.editing) cancelEdit();
+        const fromId = Number(message.from_id);
+        const author = isOwnMessage(message)
+          ? 'Вы'
+          : (message.from_login === 'Тень Тумы'
+            ? 'Тень Тумы'
+            : (message.from_login ? `@${message.from_login}` : `ID #${fromId}`));
+        state.replying = {
+          id: Number(message.id), target, author, text: message.text || ''
+        };
+        updateComposer();
+        el.messageInput.focus({ preventScroll: true });
+      }
+
+      function cancelReply() {
+        state.replying = null;
+        updateComposer();
       }
 
       function startEdit(message) {
         const target = state.currentTarget;
         if (!target || state.editSaving) return;
+        cancelReply();
         state.editing = { id: Number(message.id), target };
         el.messageInput.value = message.text || '';
         updateComposer();
@@ -2286,6 +2778,18 @@
         state.editing = null;
         el.messageInput.value = '';
         updateComposer();
+      }
+
+      async function toggleReaction(messageId, emoji, target) {
+        try {
+          const updated = await api(`/messages/${messageId}/reactions`, {
+            method: 'POST', body: JSON.stringify({ emoji })
+          });
+          handleReactionUpdated({ ...updated, target });
+        } catch (error) {
+          if (error.status === 401) clearSession('Сессия истекла. Войдите снова.');
+          else showToast(error.message || 'Не удалось изменить реакцию');
+        }
       }
 
       async function deleteMessage(messageId, target) {
@@ -2388,10 +2892,13 @@
         if (target === state.currentTarget) {
           renderChatHeader();
           renderOnline();
+          renderTyping();
           subscribe(target);
           return;
         }
         if (state.editing && state.editing.target !== target) cancelEdit();
+        if (state.replying && state.replying.target !== target) cancelReply();
+        state.revealRequest = null;
         const previous = state.currentTarget;
         state.currentTarget = target;
         if (previous && state.joined.has(previous)) {
@@ -2401,6 +2908,7 @@
         renderLists();
         renderChatHeader();
         renderOnline();
+        renderTyping();
         renderMessages('bottom');
         updateComposer();
         subscribe(target);
@@ -2541,6 +3049,7 @@
         openAccountMenu(event);
       });
       el.cancelEditBtn.addEventListener('click', cancelEdit);
+      el.cancelReplyBtn.addEventListener('click', cancelReply);
 
       el.modalCancel.addEventListener('click', closeModal);
       el.confirmModal.addEventListener('click', (event) => {
@@ -2565,6 +3074,9 @@
         } else if (state.editing) {
           event.preventDefault();
           cancelEdit();
+        } else if (state.replying) {
+          event.preventDefault();
+          cancelReply();
         }
       });
       el.modalConfirm.addEventListener('click', async () => {
@@ -2646,13 +3158,33 @@
           }
           return;
         }
-        if (sendPayload({ type: 'chat', target: state.currentTarget, text })) el.messageInput.value = '';
+        const target = state.currentTarget;
+        const payload = { type: 'chat', target, text };
+        if (state.replying && state.replying.target === target) {
+          payload.reply_to_id = state.replying.id;
+        }
+        if (sendPayload(payload)) {
+          el.messageInput.value = '';
+          state.replying = null;
+          lastTypingAt = 0;
+          lastTypingTarget = null;
+          updateComposer();
+        }
       });
       el.messageInput.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
           event.preventDefault();
           el.composer.requestSubmit();
         }
+      });
+      el.messageInput.addEventListener('input', () => {
+        const target = state.currentTarget;
+        if (!target || state.editing || !el.messageInput.value.trim() || !isOpen()) return;
+        const now = Date.now();
+        if (target === lastTypingTarget && now - lastTypingAt < 2500) return;
+        lastTypingTarget = target;
+        lastTypingAt = now;
+        sendPayload({ type: 'typing', target });
       });
       el.messages.addEventListener('scroll', () => {
         closeContextMenu();

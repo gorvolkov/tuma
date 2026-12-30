@@ -2,18 +2,44 @@ import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import get_current_user
 from app.chat import manager
 from app.db import get_db
-from app.models import Message, User
+from app.models import Message, MessageReaction, User
 
 router = APIRouter()
+
+REACTION_EMOJIS = frozenset({"🖤", "❤️", "✨", "🔥", "🌙", "⚡"})
 
 
 class UpdateMessageRequest(BaseModel):
     text: str = Field(..., max_length=2000)
+
+
+class ReactionRequest(BaseModel):
+    emoji: str = Field(..., min_length=1, max_length=16)
+
+
+async def _reaction_summary(
+    db: AsyncSession, message_id: int
+) -> list[dict[str, object]]:
+    rows = (
+        await db.execute(
+            select(MessageReaction.emoji, MessageReaction.user_id)
+            .where(MessageReaction.message_id == message_id)
+            .order_by(MessageReaction.emoji, MessageReaction.user_id)
+        )
+    ).all()
+    grouped: dict[str, list[int]] = {}
+    for emoji, user_id in rows:
+        grouped.setdefault(emoji, []).append(user_id)
+    return [
+        {"emoji": emoji, "count": len(user_ids), "user_ids": user_ids}
+        for emoji, user_ids in grouped.items()
+    ]
 
 
 def _isoformat(value: datetime.datetime) -> str:
@@ -55,6 +81,55 @@ async def update_message(
         message.chat_target, {"type": "message_updated", **payload}
     )
     return payload
+
+
+@router.post("/{message_id}/reactions")
+async def toggle_reaction(
+    message_id: int,
+    body: ReactionRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    message = await db.get(Message, message_id)
+    if message is None:
+        raise HTTPException(status_code=404, detail="Сообщение не найдено")
+    if message.chat_target.startswith("dm:"):
+        try:
+            _, lo, hi = message.chat_target.split(":")
+            participant_ids = {int(lo), int(hi)}
+        except (ValueError, IndexError):
+            participant_ids = set()
+        if user.id not in participant_ids:
+            raise HTTPException(status_code=403, detail="Нет доступа к диалогу")
+    emoji = body.emoji.strip()
+    if emoji not in REACTION_EMOJIS:
+        raise HTTPException(status_code=400, detail="Неподдерживаемая реакция")
+    existing = await db.scalar(
+        select(MessageReaction).where(
+            MessageReaction.message_id == message_id,
+            MessageReaction.user_id == user.id,
+            MessageReaction.emoji == emoji,
+        )
+    )
+    active = existing is None
+    if existing is None:
+        db.add(
+            MessageReaction(
+                message_id=message_id, user_id=user.id, emoji=emoji
+            )
+        )
+    else:
+        await db.delete(existing)
+    await db.commit()
+    payload: dict[str, object] = {
+        "message_id": message_id,
+        "target": message.chat_target,
+        "reactions": await _reaction_summary(db, message_id),
+    }
+    await manager.broadcast(
+        message.chat_target, {"type": "reaction_updated", **payload}
+    )
+    return {**payload, "active": active}
 
 
 @router.delete("/{message_id}", status_code=204)

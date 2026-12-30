@@ -456,6 +456,18 @@ async def run_checks(base_url, database_path):
             require(message["text"] == "private hello", "DM was not delivered")
             require(message["target"] == canonical_dm, "DM target was not canonicalized")
 
+        dm_message_id = message["id"]
+        expect(
+            api(
+                base_url,
+                "POST",
+                f"/messages/{dm_message_id}/reactions",
+                {"emoji": "❤️"},
+                token=charlie["access_token"],
+            ),
+            403,
+        )
+
         for token, partner_id in ((alice_token, bob_id), (bob_token, alice_id)):
             dialogs = expect(api(base_url, "GET", "/dialogs", token=token))
             require(
@@ -501,6 +513,79 @@ async def run_checks(base_url, database_path):
             "Edited flag was not restored in history",
         )
 
+        # Replies retain their original target and a snapshot for deleted originals.
+        await bob_ws.send(
+            json.dumps(
+                {
+                    "type": "chat",
+                    "target": room_target,
+                    "text": "reply to second",
+                    "reply_to_id": room_message_ids[1],
+                }
+            )
+        )
+        reply_message = None
+        for ws in (alice_ws, bob_ws):
+            reply_message = await receive_type(ws, "chat", room_target)
+            require(reply_message["text"] == "reply to second", "Reply was not delivered")
+            require(
+                reply_message["reply_to_id"] == room_message_ids[1]
+                and reply_message["reply"]["text"] == "second room message"
+                and reply_message["reply"]["from_login"] == "smoke_alice"
+                and reply_message["reply_deleted"] is False,
+                "Reply payload is incomplete",
+            )
+            require(reply_message["reactions"] == [], "New message must start without reactions")
+        reply_id = reply_message["id"]
+
+        # Reactions toggle on and off and are broadcast to both participants.
+        reaction = expect(
+            api(
+                base_url,
+                "POST",
+                f"/messages/{room_message_ids[0]}/reactions",
+                {"emoji": "❤️"},
+                token=bob_login["access_token"],
+            )
+        )
+        require(
+            reaction["active"] is True
+            and reaction["reactions"][0]["count"] == 1
+            and reaction["reactions"][0]["user_ids"] == [bob_id],
+            "Reaction was not added",
+        )
+        for ws in (alice_ws, bob_ws):
+            updated_reaction = await receive_type(ws, "reaction_updated", room_target)
+            require(
+                updated_reaction["message_id"] == room_message_ids[0]
+                and updated_reaction["reactions"][0]["emoji"] == "❤️",
+                "Wrong reaction update event",
+            )
+        removed_reaction = expect(
+            api(
+                base_url,
+                "POST",
+                f"/messages/{room_message_ids[0]}/reactions",
+                {"emoji": "❤️"},
+                token=bob_login["access_token"],
+            )
+        )
+        require(
+            removed_reaction["active"] is False
+            and removed_reaction["reactions"] == [],
+            "Reaction was not removed",
+        )
+        for ws in (alice_ws, bob_ws):
+            await receive_type(ws, "reaction_updated", room_target)
+
+        # Typing is relayed only to other participants and is not persisted.
+        await alice_ws.send(json.dumps({"type": "typing", "target": room_target}))
+        typing = await receive_type(bob_ws, "typing", room_target)
+        require(
+            typing["user_id"] == alice_id and typing["login"] == "smoke_alice",
+            "Wrong typing event",
+        )
+
         # A message owned by somebody else cannot be deleted by Bob.
         expect(
             api(base_url, "DELETE", f"/messages/{room_message_ids[1]}", token=bob_login["access_token"]),
@@ -518,6 +603,16 @@ async def run_checks(base_url, database_path):
         require(
             room_message_ids[1] not in {message["id"] for message in history["messages"]},
             "Deleted message is still present in history",
+        )
+        deleted_reply = next(
+            message for message in history["messages"] if message["id"] == reply_id
+        )
+        require(
+            deleted_reply["reply_to_id"] is None
+            and deleted_reply["reply_deleted"] is True
+            and deleted_reply["reply"]["deleted"] is True
+            and deleted_reply["reply"]["text"] == "second room message",
+            "Deleted original reply marker was not preserved",
         )
 
         # Only the creator or admin can delete a room; all connected clients get the event.
@@ -541,6 +636,17 @@ async def run_checks(base_url, database_path):
         await receive_online(bob_ws, disposable_target, {bob_id})
         await bob_ws.send(
             json.dumps({"type": "chat", "target": disposable_target, "text": "disposable message"})
+        )
+        disposable_message = await receive_type(bob_ws, "chat", disposable_target)
+        await bob_ws.send(
+            json.dumps(
+                {
+                    "type": "chat",
+                    "target": disposable_target,
+                    "text": "reply in disposable room",
+                    "reply_to_id": disposable_message["id"],
+                }
+            )
         )
         await receive_type(bob_ws, "chat", disposable_target)
         expect(
@@ -696,8 +802,8 @@ def main():
                         process.wait()
         print(
             "Smoke test: OK (migrations, invites, auth, rate limits, rooms, "
-            "WebSocket, DM, history, message editing/deletion, room renaming/deletion, "
-            "account deletion protection)"
+            "WebSocket, DM, history, replies, reactions, typing, message editing/deletion, "
+            "room renaming/deletion, account deletion protection)"
         )
 
 
