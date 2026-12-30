@@ -279,12 +279,13 @@
     }
 
     .theme-select {
-      max-width: 150px;
+      min-height: 44px;
+      max-width: 155px;
       border: 1px solid var(--border);
       border-radius: 0;
       background: var(--panel-2);
       color: var(--text);
-      padding: 7px 24px 7px 9px;
+      padding: 10px;
       font: 12px "IBM Plex Sans", sans-serif;
       cursor: pointer;
     }
@@ -486,8 +487,9 @@
     }
 
     .brand-actions .theme-select {
-      max-width: 88px;
-      padding: 6px 20px 6px 7px;
+      min-height: 44px;
+      max-width: 155px;
+      padding: 10px;
       font-size: 11px;
     }
 
@@ -1478,12 +1480,16 @@
       #invite-btn,
       #dm-form .secondary-button {
         min-height: 44px;
-        padding: 10px 12px;
+        padding: 10px;
+      }
+
+      .theme-select,
+      .brand-actions .theme-select {
+        max-width: 155px;
       }
 
       .brand-actions .theme-select {
-        padding-right: 20px;
-        padding-left: 7px;
+        padding: 10px;
       }
     }
 
@@ -1521,7 +1527,7 @@
       }
 
       .brand-actions .theme-select {
-        max-width: 76px;
+        max-width: 155px;
       }
 
       .logout-button,
