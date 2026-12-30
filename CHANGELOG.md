@@ -5,6 +5,12 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.0.0/),
 а версии следуют [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [v0.1.2] - 2026-12-30
+
+### Changed
+
+- Правило проверки: smoke-тест выполняется GitHub Actions после push/PR, локальный запуск используется только для диагностики или при изменениях CI.
+
 ## [v0.1.1] - 2026-12-30
 
 ### Added
